@@ -1,5 +1,6 @@
 package io.github.gciatto.ktconstraints.solve.highs
 
+import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
 import io.github.gciatto.ktconstraints.solve.linear.approximate
@@ -16,10 +17,13 @@ internal class JsHighsRun(
 
     override suspend fun run(
         program: LinearProgram,
+        hessian: Map<Pair<Int, Int>, Rational>,
         timeoutMillis: Long?,
     ): HighsOutcome {
         if (interrupted) return HighsOutcome(HighsStatus.INTERRUPTED, null)
-        val model: dynamic = highs.createModel(data(program))
+        val input = data(program)
+        if (hessian.isNotEmpty()) input.hessian = hessian(program.columns.size, hessian)
+        val model: dynamic = highs.createModel(input)
         try {
             val options: dynamic = js("({output_flag: false, mip_rel_gap: 0, mip_abs_gap: 0})")
             timeoutMillis?.let { options.time_limit = it / MILLIS_PER_SECOND }
@@ -85,6 +89,30 @@ internal class JsHighsRun(
         data.matrix = matrix
         data.integrality = program.columns.map { if (it.integer) 1 else 0 }.toTypedArray()
         return data
+    }
+
+    /** The upper triangle keyed `(i, j)`, `i ≤ j`, is the lower triangle by columns: column `i` holds rows `j`. */
+    private fun hessian(
+        dimension: Int,
+        upper: Map<Pair<Int, Int>, Rational>,
+    ): dynamic {
+        val columns = upper.entries.groupBy({ it.key.first }, { it.key.second to approximate(it.value) })
+        val starts = mutableListOf(0)
+        val indices = mutableListOf<Int>()
+        val values = mutableListOf<Double>()
+        for (column in 0 until dimension) {
+            columns[column].orEmpty().sortedBy { it.first }.forEach { (row, value) ->
+                indices += row
+                values += value
+            }
+            starts += indices.size
+        }
+        val result: dynamic = js("({format: 'triangular'})")
+        result.dimension = dimension
+        result.starts = starts.toTypedArray()
+        result.indices = indices.toTypedArray()
+        result.values = values.toTypedArray()
+        return result
     }
 
     private companion object {

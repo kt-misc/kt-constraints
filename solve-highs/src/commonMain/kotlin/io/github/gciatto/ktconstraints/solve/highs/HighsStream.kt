@@ -1,5 +1,6 @@
 package io.github.gciatto.ktconstraints.solve.highs
 
+import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
@@ -19,6 +20,7 @@ import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
 internal class HighsStream(
     private val model: ConstraintModel,
     private val program: LinearProgram,
+    private val hessian: Map<Pair<Int, Int>, Rational>,
     private val options: SolveOptions,
     descriptor: SolverDescriptor,
     private val run: HighsRun,
@@ -35,7 +37,7 @@ internal class HighsStream(
             return if (limited) finish(SolveStatus.FEASIBLE, incumbent, TerminationReason.RESOURCE_LIMIT) else pending
         }
         if (options.timeoutMillis == 0L) return finish(SolveStatus.UNKNOWN, null, TerminationReason.TIMEOUT)
-        val outcome = run.run(program, options.timeoutMillis)
+        val outcome = run.run(program, hessian, options.timeoutMillis)
         if (outcome.detail.isNotEmpty()) messages += outcome.detail
         return when (outcome.status) {
             HighsStatus.OPTIMAL -> incumbent(outcome, SolveStatus.OPTIMAL, TerminationReason.COMPLETED)

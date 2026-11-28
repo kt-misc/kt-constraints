@@ -28,7 +28,7 @@ class HighsJsBackend private constructor(
     override fun support(
         model: ConstraintModel,
         options: SolveOptions,
-    ): SupportReport = FloatingPointPrograms.report(model, options)
+    ): SupportReport = FloatingPointPrograms.reportQuadratic(model, options)
 
     override fun createSolver(): ConstraintSolver = HighsSolver(descriptor) { JsHighsRun(highs) }
 

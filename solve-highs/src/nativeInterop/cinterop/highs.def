@@ -20,6 +20,8 @@ typedef void HighsCallback(int type, const char *message, const void *out, void 
         const double *cc, const double *cl, const double *cu, const double *rl, const double *ru, \
         const HighsInt *as, const HighsInt *ai, const double *av, const HighsInt *in), \
         (h, nc, nr, nz, f, s, o, cc, cl, cu, rl, ru, as, ai, av, in)) \
+    F(HighsInt, Highs_passHessian, (void *h, HighsInt d, HighsInt nz, HighsInt f, const HighsInt *s, const HighsInt *i, \
+        const double *v), (h, d, nz, f, s, i, v)) \
     F(HighsInt, Highs_run, (void *h), (h)) \
     F(HighsInt, Highs_getModelStatus, (const void *h), (h)) \
     F(HighsInt, Highs_getSolution, (const void *h, double *cv, double *cd, double *rv, double *rd), (h, cv, cd, rv, rd)) \

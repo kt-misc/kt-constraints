@@ -20,6 +20,10 @@ class QuadraticProgram internal constructor(
     /** Whether any column must be integral, making this a mixed-integer program. */
     val hasIntegers: Boolean get() = columns.any { it.integer }
 
+    /** This program without the Hessian: the same columns and rows, with the linear part of the objective. */
+    val linear: LinearProgram
+        get() = LinearProgram(columns, rows, objective?.let { LinearObjective(it.terms, it.constant, it.maximize, it.real) })
+
     /** Whether any row is a strict inequality. */
     val hasStrictRows: Boolean get() = rows.any { it.relation == LinearRelation.LESS }
 

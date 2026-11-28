@@ -41,6 +41,43 @@ object FloatingPointPrograms {
         return SupportReport(linear + listOfNotNull(TOLERANCE_NEEDED.takeUnless { consent }, STRICT.takeIf { strict }))
     }
 
+    /** Rejection of integer columns under a quadratic objective. */
+    const val INTEGER_QUADRATIC: String = "Integer columns with a quadratic objective"
+
+    /** Rejection of an objective whose optimization is not a convex problem. */
+    const val NONCONVEX: String = "Non-convex quadratic objective"
+
+    /** Whether a floating-point route for continuous convex quadratic programs can solve [model] under [options]. */
+    fun reportQuadratic(
+        model: ConstraintModel,
+        options: SolveOptions,
+    ): SupportReport {
+        val consent = !usesReals(model) || options.numericTolerance != null
+        val tolerance = listOfNotNull(TOLERANCE_NEEDED.takeUnless { consent })
+        val unsupported = QuadraticProgram.report(model).unsupported
+        if (unsupported.isNotEmpty()) return SupportReport(unsupported + tolerance)
+        val program = QuadraticProgram.of(model)
+        val quadratic = program.objective?.hessian?.isNotEmpty() == true
+        return SupportReport(
+            tolerance +
+                listOfNotNull(
+                    STRICT.takeIf { program.hasStrictRows },
+                    INTEGER_QUADRATIC.takeIf { quadratic && program.hasIntegers },
+                    NONCONVEX.takeIf { !program.isConvex },
+                ),
+        )
+    }
+
+    /** The program of [model]; fails with [reportQuadratic]'s reasons when such a route cannot solve it. */
+    fun lowerQuadratic(
+        model: ConstraintModel,
+        options: SolveOptions,
+    ): QuadraticProgram {
+        val report = reportQuadratic(model, options)
+        if (!report.isSupported) throw UnsupportedModelException(report)
+        return QuadraticProgram.of(model)
+    }
+
     /** The program of [model]; fails with [report]'s reasons when a floating-point route cannot solve it. */
     fun lower(
         model: ConstraintModel,

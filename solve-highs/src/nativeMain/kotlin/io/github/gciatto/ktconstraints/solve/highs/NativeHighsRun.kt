@@ -2,12 +2,14 @@
 
 package io.github.gciatto.ktconstraints.solve.highs
 
+import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_create
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_destroy
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_getInfinity
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_getIntInfoValue
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_getModelStatus
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_getSolution
+import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_passHessian
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_passMip
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_run
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_setBoolOptionValue
@@ -47,10 +49,11 @@ internal class NativeHighsRun : HighsRun {
 
     override suspend fun run(
         program: LinearProgram,
+        hessian: Map<Pair<Int, Int>, Rational>,
         timeoutMillis: Long?,
     ): HighsOutcome =
         coroutineScope {
-            val task = async(Dispatchers.IO) { solve(program, timeoutMillis) }
+            val task = async(Dispatchers.IO) { solve(program, hessian, timeoutMillis) }
             try {
                 task.await()
             } catch (cancelled: CancellationException) {
@@ -67,6 +70,7 @@ internal class NativeHighsRun : HighsRun {
 
     private fun solve(
         program: LinearProgram,
+        hessian: Map<Pair<Int, Int>, Rational>,
         timeoutMillis: Long?,
     ): HighsOutcome {
         val highs = checkNotNull(Highs_create()) { "HiGHS could not create an instance" }
@@ -78,7 +82,10 @@ internal class NativeHighsRun : HighsRun {
         try {
             configure(highs, timeoutMillis)
             check(khs_watch(highs, watched.ptr)) { "HiGHS rejected its interrupt callbacks" }
-            memScoped { pass(highs, program) }
+            memScoped {
+                pass(highs, program)
+                if (hessian.isNotEmpty()) pass(highs, program.columns.size, hessian)
+            }
             Highs_run(highs)
             return outcome(highs, program.columns.size)
         } finally {
@@ -159,6 +166,29 @@ internal class NativeHighsRun : HighsRun {
         if (status == STATUS_ERROR) throw BackendExecutionException("HiGHS rejected the program")
     }
 
+    /** Passes the upper triangle keyed `(i, j)`, `i ≤ j`, as HiGHS' lower triangle by columns: column `i` holds rows `j`. */
+    private fun MemScope.pass(
+        highs: COpaquePointer,
+        dimension: Int,
+        upper: Map<Pair<Int, Int>, Rational>,
+    ) {
+        val entries = upper.entries.sortedWith(compareBy({ it.key.first }, { it.key.second }))
+        val starts = allocArray<IntVar>(dimension + 1)
+        val indices = allocArray<IntVar>(entries.size)
+        val values = allocArray<DoubleVar>(entries.size)
+        var next = 0
+        for (column in 0..dimension) {
+            starts[column] = next
+            while (next < entries.size && entries[next].key.first == column) {
+                indices[next] = entries[next].key.second
+                values[next] = approximate(entries[next].value)
+                next++
+            }
+        }
+        val status = Highs_passHessian(highs, dimension, entries.size, TRIANGULAR, starts, indices, values)
+        if (status == STATUS_ERROR) throw BackendExecutionException("HiGHS rejected the Hessian")
+    }
+
     private fun outcome(
         highs: COpaquePointer,
         columns: Int,
@@ -197,5 +227,6 @@ internal class NativeHighsRun : HighsRun {
         const val MAXIMIZE = -1
         const val STATUS_ERROR = -1
         const val SOLUTION_FEASIBLE = 2
+        const val TRIANGULAR = 1
     }
 }

@@ -12,6 +12,7 @@ object HighsRoutes {
             SolverCapability.INTEGER_ARITHMETIC,
             SolverCapability.REAL_ARITHMETIC,
             SolverCapability.FLOATING_POINT_REALS,
+            SolverCapability.CONVEX_QP,
         )
 
     /** `highs/native`: the HiGHS C API on Kotlin/Native, loaded at run time. */

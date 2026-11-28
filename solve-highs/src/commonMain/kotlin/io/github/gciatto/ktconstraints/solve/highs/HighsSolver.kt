@@ -7,7 +7,7 @@ import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedConstraintSolver
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedSolutionStream
 
-/** Solves linear programs with HiGHS, one fresh [HighsRun] per solve. */
+/** Solves linear and convex continuous quadratic programs with HiGHS, one fresh [HighsRun] per solve. */
 internal class HighsSolver(
     override val descriptor: SolverDescriptor,
     private val runs: () -> HighsRun,
@@ -16,5 +16,8 @@ internal class HighsSolver(
         model: ConstraintModel,
         options: SolveOptions,
         onClosed: () -> Unit,
-    ): ManagedSolutionStream = HighsStream(model, FloatingPointPrograms.lower(model, options), options, descriptor, runs(), onClosed)
+    ): ManagedSolutionStream {
+        val program = FloatingPointPrograms.lowerQuadratic(model, options)
+        return HighsStream(model, program.linear, program.objective?.hessian.orEmpty(), options, descriptor, runs(), onClosed)
+    }
 }

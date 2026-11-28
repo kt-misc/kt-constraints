@@ -26,7 +26,7 @@ class HighsNativeBackend(
     override fun support(
         model: ConstraintModel,
         options: SolveOptions,
-    ): SupportReport = FloatingPointPrograms.report(model, options)
+    ): SupportReport = FloatingPointPrograms.reportQuadratic(model, options)
 
     override fun createSolver(): ConstraintSolver {
         val probe = availability()
