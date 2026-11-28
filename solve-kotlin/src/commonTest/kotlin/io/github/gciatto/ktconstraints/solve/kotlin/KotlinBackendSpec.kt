@@ -1,5 +1,6 @@
 package io.github.gciatto.ktconstraints.solve.kotlin
 
+import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.core.domain.IntDomain
 import io.github.gciatto.ktconstraints.core.integer.IntLiteral
 import io.github.gciatto.ktconstraints.core.integer.arithmetic.IntProduct
@@ -26,6 +27,22 @@ class KotlinBackendSpec :
         include(differentialContract("kotlin") { KotlinBackend().createSolver() })
         include(incrementalContract { KotlinBackend().createSolver() })
         include(incrementalOptimizationContract { KotlinBackend().createSolver() })
+
+        test("quadratic-programs-beyond-active-set-enumeration-are-optimal") {
+            // Least squares towards (1, 2, …, 8) inside the box [0, 4]⁸: sixteen bounds, the upper half active.
+            val model =
+                ConstraintModel.of {
+                    val xs = List(8) { realVar("x$it") }
+                    xs.forEach {
+                        add(it ge 0)
+                        add(it le 4)
+                    }
+                    minimize(xs.withIndex().map { (i, x) -> (x - (i + 1)).square() }.reduce { a, b -> a + b })
+                }
+            val result = KotlinBackend().withSolver { it.solve(model) }
+            result.status shouldBe SolveStatus.OPTIMAL
+            result.realObjectiveValue shouldBe Rational.of(1 + 4 + 9 + 16)
+        }
 
         test("route is available without an external runtime") {
             val backend = KotlinBackend()
