@@ -53,6 +53,20 @@ class DefaultBackendsSpec :
             reasons.filter { "rejected" in it }.filterNot { "Missing capability: NONCONVEX_QP" in it } shouldBe emptyList()
         }
 
+        test("defaults/convex-quadratic-programs-are-solved-exactly-without-a-tolerance") {
+            val model =
+                ConstraintModel.of {
+                    val x = realVar("x")
+                    val y = realVar("y")
+                    add((x + y) le 4)
+                    minimize((x - 3).square() + (y - 2).square())
+                }
+            val result = AutoBackend.load().use { auto -> auto.withSolver { it.solve(model) } }
+            result.status shouldBe SolveStatus.OPTIMAL
+            result.realObjectiveValue shouldBe Rational.of(1, 2)
+            result.descriptor.id shouldBe "kotlin/direct"
+        }
+
         test("defaults/linearizable-quadratic-objectives-are-solved-exactly") {
             val model =
                 ConstraintModel.of {

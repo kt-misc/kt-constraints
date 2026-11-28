@@ -41,6 +41,26 @@ fun quadraticProgrammingContract(
         }
         if (tolerance == null) validate(model, result) else validateObjective(model, result)
     }
+    if (tolerance == null) {
+        test("quadratic-contract/unbounded-along-the-hessian-kernel") {
+            val model =
+                ConstraintModel.of {
+                    val x = realVar("x")
+                    val y = realVar("y")
+                    minimize(x.square() - y * 2)
+                }
+            create().use { it.solve(model) }.status shouldBe SolveStatus.UNBOUNDED
+        }
+    }
+    test("quadratic-contract/strict-inequalities-are-rejected") {
+        val model =
+            ConstraintModel.of {
+                val x = realVar("x")
+                add(x gt 1)
+                minimize(x.square())
+            }
+        create().use { solver -> shouldThrow<UnsupportedModelException> { solver.solve(model, options) } }
+    }
 }
 
 private fun r(
