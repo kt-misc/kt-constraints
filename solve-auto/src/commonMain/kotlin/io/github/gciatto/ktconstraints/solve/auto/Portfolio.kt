@@ -11,6 +11,7 @@ import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.result.TerminationReason
 import io.github.gciatto.ktconstraints.solve.spi.Platform
 import io.github.gciatto.ktconstraints.solve.spi.SolverBackend
+import io.github.gciatto.ktconstraints.solve.spi.algebra.QuadraticLinearization
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.solve.spi.ranking.RankingPolicy
 import io.github.gciatto.ktconstraints.solve.spi.registry.Candidate
@@ -45,10 +46,10 @@ internal class Portfolio(
     ): SolveResult {
         val notes = mutableListOf<String>()
         val deadline = Deadline(options.timeoutMillis)
-        val candidates = rank(model, options, notes)
+        val (routed, candidates) = route(model, options, notes)
         for (candidate in candidates) {
             if (deadline.expired) break
-            when (val attempt = attempt(candidate.backend, model, options.copy(timeoutMillis = deadline.remaining()))) {
+            when (val attempt = attempt(candidate.backend, routed, options.copy(timeoutMillis = deadline.remaining()))) {
                 is Attempt.Answer ->
                     if (attempt.result.status ==
                         SolveStatus.UNKNOWN
@@ -75,7 +76,8 @@ internal class Portfolio(
     ): SolveResult {
         val notes = mutableListOf<String>()
         val deadline = Deadline(options.timeoutMillis)
-        val queue = ArrayDeque(rank(model, options, notes))
+        val (routed, candidates) = route(model, options, notes)
+        val queue = ArrayDeque(candidates)
         var best: SolveResult? = null
         val proof =
             coroutineScope {
@@ -86,7 +88,7 @@ internal class Portfolio(
                     if (deadline.expired) return false
                     val candidate = queue.removeFirstOrNull() ?: return false
                     val budget = options.copy(timeoutMillis = deadline.remaining())
-                    jobs += launch { outcomes.send(attempt(candidate.backend, model, budget)) }
+                    jobs += launch { outcomes.send(attempt(candidate.backend, routed, budget)) }
                     return true
                 }
 
@@ -127,7 +129,39 @@ internal class Portfolio(
         options: SolveOptions,
     ): SupportReport {
         val selection = registry.rank(model, options, policy = policy, platform = platform)
-        return SupportReport(if (selection.candidates.isEmpty()) rejections(selection) else emptyList())
+        if (selection.candidates.isNotEmpty() || linearized(model, options) != null) return SupportReport(emptyList())
+        return SupportReport(rejections(selection))
+    }
+
+    /**
+     * The model to solve and its ranked routes: [model] itself, or, when no route takes it, its exact linearization
+     * (see [QuadraticLinearization]), which has the same optima and hides its auxiliaries.
+     */
+    private fun route(
+        model: ConstraintModel,
+        options: SolveOptions,
+        notes: MutableList<String>,
+    ): Pair<ConstraintModel, List<Candidate>> {
+        val selection = registry.rank(model, options, policy = policy, platform = platform)
+        if (selection.candidates.isEmpty()) {
+            linearized(model, options)?.let { (linear, reformulated) ->
+                notes += "auto: quadratic objective linearized exactly"
+                notes += rejections(reformulated)
+                return linear to reformulated.candidates
+            }
+            throw UnsupportedModelException(SupportReport(rejections(selection)))
+        }
+        notes += rejections(selection)
+        return model to selection.candidates
+    }
+
+    private fun linearized(
+        model: ConstraintModel,
+        options: SolveOptions,
+    ): Pair<ConstraintModel, Selection>? {
+        val linear = QuadraticLinearization.of(model) ?: return null
+        val selection = registry.rank(linear, options, policy = policy, platform = platform)
+        return if (selection.candidates.isEmpty()) null else linear to selection
     }
 
     private fun rank(
