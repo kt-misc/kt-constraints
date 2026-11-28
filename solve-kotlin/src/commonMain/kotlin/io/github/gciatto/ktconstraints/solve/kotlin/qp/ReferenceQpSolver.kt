@@ -2,7 +2,6 @@ package io.github.gciatto.ktconstraints.solve.kotlin.qp
 
 import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.DeltaRational
-import io.github.gciatto.ktconstraints.solve.kotlin.lp.Simplex
 import io.github.gciatto.ktconstraints.solve.kotlin.math.GaussianElimination
 import io.github.gciatto.ktconstraints.solve.kotlin.math.RationalMatrix
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
@@ -16,8 +15,8 @@ internal object ReferenceQpSolver {
         val problem = QuadraticProblem(program)
         require(problem.supported && problem.convex) { "Reference QP requires a convex continuous program without strict rows" }
         val rows = problem.inequalities + problem.equalities
-        val feasible = simplex(problem.size, rows)
-        if (!feasible.check()) return refutation(program, problem, feasible)
+        val feasible = QuadraticFeasibility.simplex(problem.size, rows)
+        if (!feasible.check()) return QuadraticFeasibility.refutation(program, problem, feasible)
         if (problem.inequalities.size > MAX_INEQUALITIES) return QpResult.Unknown
         for (mask in 0 until (1 shl problem.inequalities.size)) {
             val active = problem.inequalities.indices.filter { mask and (1 shl it) != 0 }
@@ -62,21 +61,6 @@ internal object ReferenceQpSolver {
         )
     }
 
-    private fun refutation(
-        program: QuadraticProgram,
-        problem: QuadraticProblem,
-        simplex: Simplex,
-    ): QpResult {
-        val lambda = MutableList(problem.inequalities.size) { Rational.ZERO }
-        val mu = MutableList(problem.equalities.size) { Rational.ZERO }
-        simplex.conflict.forEach { use ->
-            val row = use.index - problem.size
-            val multiplier = if (use.upper) use.multiplier else -use.multiplier
-            if (row < lambda.size) lambda[row] += multiplier else mu[row - lambda.size] += multiplier
-        }
-        return if (QuadraticCertificates.infeasible(program, lambda, mu)) QpResult.Infeasible(lambda, mu) else QpResult.Unknown
-    }
-
     private fun recession(
         program: QuadraticProgram,
         problem: QuadraticProblem,
@@ -94,7 +78,7 @@ internal object ReferenceQpSolver {
                         Rational.ZERO,
                     )
                 }
-        val directions = simplex(problem.size, rows)
+        val directions = QuadraticFeasibility.simplex(problem.size, rows)
         repeat(problem.size) { directions.bound(it, DeltaRational.of(-Rational.ONE), DeltaRational.of(Rational.ONE)) }
         if (!directions.check()) return QpResult.Unknown
         val objective = problem.costs.indices.associateWith { -problem.costs[it] }
@@ -102,17 +86,6 @@ internal object ReferenceQpSolver {
         val ray = List(problem.size) { directions.valueOf(it).real }
         return if (QuadraticCertificates.unbounded(program, x, ray)) QpResult.Unbounded(x, ray) else QpResult.Unknown
     }
-
-    private fun simplex(
-        size: Int,
-        rows: List<LinearRow>,
-    ): Simplex =
-        Simplex(size, rows.map { it.terms }).also { simplex ->
-            rows.forEachIndexed { i, row ->
-                val rhs = DeltaRational.of(row.rhs)
-                simplex.bound(size + i, if (row.relation == LinearRelation.EQUAL) rhs else null, rhs)
-            }
-        }
 
     private const val MAX_INEQUALITIES = 10
 }
