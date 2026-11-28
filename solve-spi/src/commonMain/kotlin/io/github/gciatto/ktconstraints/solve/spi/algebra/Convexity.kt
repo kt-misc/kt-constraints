@@ -1,4 +1,4 @@
-package io.github.gciatto.ktconstraints.solve.linear
+package io.github.gciatto.ktconstraints.solve.spi.algebra
 
 import io.github.gciatto.ktconstraints.core.Rational
 

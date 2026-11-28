@@ -1,11 +1,11 @@
 package io.github.gciatto.ktconstraints.solve.linear
 
 import io.github.gciatto.ktconstraints.core.Rational
+import io.github.gciatto.ktconstraints.solve.spi.algebra.Polynomial
 
 /**
  * A quadratic objective `½·xᵀQx + Σ terms[i]·x[i] + constant` over column indices. [hessian] holds the upper triangle
- * of the symmetric `Q`, keyed by `(i, j)` with `i ≤ j`: a monomial `a·x[i]²` contributes `2a` at `(i, i)`, and
- * `a·x[i]·x[j]` contributes `a` at `(i, j)`.
+ * of the symmetric `Q`, keyed by `(i, j)` with `i ≤ j`, as [Polynomial.hessian] defines it.
  */
 data class QuadraticObjective(
     /** Non-zero upper-triangular Hessian entries. */
@@ -37,7 +37,7 @@ data class QuadraticObjective(
             real: Boolean,
         ): QuadraticObjective =
             QuadraticObjective(
-                polynomial.quadratic.mapValues { (pair, a) -> if (pair.first == pair.second) a * Rational.of(2) else a },
+                polynomial.hessian,
                 polynomial.linear.terms,
                 polynomial.linear.constant,
                 maximize,

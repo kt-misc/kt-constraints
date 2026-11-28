@@ -1,6 +1,7 @@
 package io.github.gciatto.ktconstraints.solve.linear
 
 import io.github.gciatto.ktconstraints.model.ConstraintModel
+import io.github.gciatto.ktconstraints.solve.spi.algebra.Convexity
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.solve.spi.support.SupportReport
 
