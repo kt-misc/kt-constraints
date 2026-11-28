@@ -28,6 +28,7 @@ import io.github.gciatto.ktconstraints.core.integer.arithmetic.LinearSum
 import io.github.gciatto.ktconstraints.core.integer.relation.IntEquality
 import io.github.gciatto.ktconstraints.core.integer.relation.IntLessOrEqual
 import io.github.gciatto.ktconstraints.core.real.RealLiteral
+import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.core.real.relation.RealLessThan
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.SolverCapability
@@ -188,6 +189,25 @@ class ModelFeaturesSpec :
                     maximize(IntProduct(x, x))
                 }
             Heuristics.requiredCapabilities(ModelFeatures.of(integerProduct)) shouldNotContain SolverCapability.NONLINEAR_REAL_OBJECTIVES
+        }
+
+        test("model-features/real-products-of-variables-are-nonlinear") {
+            val model =
+                ConstraintModel.of {
+                    val x = realVar("x")
+                    val y = realVar("y")
+                    minimize(RealProduct(x, y) + RealProduct(x, RealLiteral(Rational.of(2))))
+                }
+            val features = ModelFeatures.of(model)
+            features.nonlinear shouldBe true
+            features.objective shouldBe ObjectiveKind.NONLINEAR
+            Heuristics.requiredCapabilities(features) shouldContain SolverCapability.NONLINEAR_REAL_OBJECTIVES
+            val scaled =
+                ConstraintModel.of {
+                    val x = realVar("x")
+                    minimize(RealProduct(x, RealLiteral(Rational.of(2))))
+                }
+            ModelFeatures.of(scaled).nonlinear shouldBe false
         }
 
         test("model-features/min-and-max-are-globals") {

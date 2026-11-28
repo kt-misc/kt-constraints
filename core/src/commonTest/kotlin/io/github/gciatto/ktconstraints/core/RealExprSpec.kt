@@ -7,10 +7,12 @@ import io.github.gciatto.ktconstraints.core.evaluation.Valuation
 import io.github.gciatto.ktconstraints.core.integer.IntLiteral
 import io.github.gciatto.ktconstraints.core.integer.IntToReal
 import io.github.gciatto.ktconstraints.core.integer.IntVar
+import io.github.gciatto.ktconstraints.core.integer.arithmetic.IntProduct
 import io.github.gciatto.ktconstraints.core.real.RealLiteral
 import io.github.gciatto.ktconstraints.core.real.RealVar
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealDifference
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealNegation
+import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealScale
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealSum
 import io.github.gciatto.ktconstraints.core.real.relation.RealEquality
@@ -22,7 +24,7 @@ import io.kotest.matchers.shouldBe
 import org.gciatto.kt.math.BigDecimal
 import org.gciatto.kt.math.BigInteger
 
-/** Linear real expressions are typed, ground-evaluated exactly, and bound through valuations. */
+/** Real expressions are typed, ground-evaluated exactly, and bound through valuations. */
 class RealExprSpec :
     FunSpec({
         test("real/nodes-are-typed-and-expose-operands") {
@@ -109,5 +111,42 @@ class RealExprSpec :
                 }
             shouldThrow<IllegalArgumentException> { GroundEvaluator.evaluate(x, unbound) }
             shouldThrow<IllegalArgumentException> { GroundEvaluator.evaluate(RealSum(x, x)) }
+        }
+
+        test("real/products-are-symbolic-and-exact") {
+            val factory = VariableFactory.empty()
+            val x = factory.realVar("x")
+            val y = factory.realVar("y")
+            x * y shouldBe RealProduct(x, y)
+            x.square() shouldBe RealProduct(x, x)
+            RealProduct(x, y).children shouldBe listOf(x, y)
+            RealProduct(x, RealSum(y, x)).variables shouldBe setOf(x, y)
+            val half = RealLiteral(Rational.of(1, 2))
+            val negativeTwoThirds = RealLiteral(Rational.of(-2, 3))
+            GroundEvaluator.evaluate(RealProduct(half, negativeTwoThirds)) shouldBe Rational.of(-1, 3)
+            GroundEvaluator.evaluate((half - 3).square()) shouldBe Rational.of(25, 4)
+        }
+
+        test("real/products-mix-integer-and-real-operands") {
+            val factory = VariableFactory.empty()
+            val i = factory.intVar("i", IntDomain.of(0, 10))
+            val y = factory.realVar("y")
+            i * y shouldBe RealProduct(IntToReal(i), y)
+            y * i shouldBe RealProduct(y, IntToReal(i))
+            i.square() shouldBe IntProduct(i, i)
+            GroundEvaluator.evaluate(IntToReal(IntLiteral(3)) * RealLiteral(Rational.of(1, 6))) shouldBe Rational.of(1, 2)
+        }
+
+        test("real/products-bind-through-valuations") {
+            val x = VariableFactory.empty().realVar("x")
+            val bound =
+                object : Valuation {
+                    override fun valueOf(variable: BoolVar): Boolean? = null
+
+                    override fun valueOf(variable: IntVar): BigInteger? = null
+
+                    override fun valueOf(variable: RealVar): Rational? = Rational.of(-3, 4)
+                }
+            GroundEvaluator.evaluate((x - 3).square() + x * 2, bound) shouldBe Rational.of(201, 16)
         }
     })

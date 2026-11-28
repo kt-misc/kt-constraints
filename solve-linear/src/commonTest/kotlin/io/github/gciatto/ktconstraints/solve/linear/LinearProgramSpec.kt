@@ -5,6 +5,7 @@ import io.github.gciatto.ktconstraints.core.bool.BoolOr
 import io.github.gciatto.ktconstraints.core.domain.IntDomain
 import io.github.gciatto.ktconstraints.core.integer.arithmetic.IntProduct
 import io.github.gciatto.ktconstraints.core.integer.relation.IntLessThan
+import io.github.gciatto.ktconstraints.core.real.RealLiteral
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.test.solve.LINEAR_CASES
@@ -76,6 +77,22 @@ class LinearProgramSpec :
             unsupported.any { it.startsWith("Non-linear constraint: BoolOr") } shouldBe true
             unsupported.any { it.startsWith("Integer domain with holes: holes") } shouldBe true
             shouldThrow<UnsupportedModelException> { LinearProgram.of(model) }
+        }
+
+        test("linear/real-products-are-linear-only-with-a-ground-factor") {
+            val scaled =
+                ConstraintModel.of {
+                    val x = realVar("x")
+                    add((x * RealLiteral(Rational.of(2))) le 4)
+                }
+            LinearProgram.report(scaled).unsupported shouldBe emptyList()
+            val quadratic =
+                ConstraintModel.of {
+                    val x = realVar("x")
+                    val y = realVar("y")
+                    add((x * y) le 4)
+                }
+            LinearProgram.report(quadratic).unsupported.any { it.startsWith("Product of variables") } shouldBe true
         }
 
         test("linear/doubles-are-read-exactly") {
