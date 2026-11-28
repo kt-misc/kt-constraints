@@ -19,7 +19,7 @@ In this table, **base** means `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETI
 | `choco/direct` | `ChocoBackend`, Choco | JVM | Base + `ENUMERATION` |
 | `scip/or-tools` | `OrToolsMipBackend.scip()`, OR-Tools MPSolver | JVM | Base + floating-point reals (`REAL_ARITHMETIC`, `FLOATING_POINT_REALS`) |
 | `highs/or-tools` | `OrToolsMipBackend.highs(limitMillis)`, OR-Tools MPSolver | JVM | Base + floating-point reals (`REAL_ARITHMETIC`, `FLOATING_POINT_REALS`) |
-| `highs/native` | `HighsNativeBackend(libraryPath)`, HiGHS C API loaded at run time | Native | `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC`, `FLOATING_POINT_REALS` |
+| `highs/native` | `HighsNativeBackend(libraryPath)`, HiGHS C API loaded at run time | Native | `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC`, `FLOATING_POINT_REALS`, `CONVEX_QP` |
 | `highs/wasm` | `HighsJsBackend.load()`, `highs` npm module | JS | Same as `highs/native` |
 | `gecode/minizinc` | `MiniZincBackend(GECODE)`, Gecode CLI configuration | JVM | Base + `ENUMERATION` |
 | `chuffed/minizinc` | `MiniZincBackend(CHUFFED)`, Chuffed CLI configuration | JVM | Base + `ENUMERATION` |
@@ -65,7 +65,7 @@ These are adapter limits, often more conservative than an engine's advertised ra
 | `cp-sat/direct` | Checked magnitude at most `2^61` | Boolean/integer only |
 | `choco/direct`, `ChocoStore` | Checked magnitude at most `10^7` | Boolean/integer only |
 | `scip/or-tools`, `highs/or-tools` | Integer-only lowering: checked margin `10^6` for literals, coefficients, bounds and derived rows; affine products only | Real models use shared linear lowering with explicit numeric tolerance; no logic, globals, sparse integer domains or strict real inequalities |
-| `highs/native`, `highs/wasm` | Contiguous finite integer domains and affine rows; integer-only decoded rows must hold exactly | LP/MILP with explicit numeric tolerance for reals; no strict real inequalities, logic or globals |
+| `highs/native`, `highs/wasm` | Contiguous finite integer domains and affine rows; integer-only decoded rows must hold exactly | LP/MILP and continuous convex QP with explicit numeric tolerance for reals; no strict real inequalities, logic or globals |
 | `gecode/minizinc`, `gecode/minizinc-js-cli` | Symmetric maximum absolute integer `2,147,483,646` | Boolean/integer only |
 | `chuffed/minizinc`, `chuffed/minizinc-wasm` | Symmetric maximum absolute integer `499,999,999`; ±500,000,000 are reserved sentinels | Boolean/integer only |
 | `cp-sat/minizinc` | Symmetric maximum absolute integer `2,147,483,646` | Boolean/integer only |
