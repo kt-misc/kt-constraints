@@ -2,7 +2,8 @@ package io.github.gciatto.ktconstraints.js.expression
 import io.github.gciatto.ktconstraints.core.real.RealExpr
 import io.github.gciatto.ktconstraints.js.platform.rationalOf
 
-/** Immutable exact linear real expression; constants come from [real], integers embed through [asRealExpression]. */
+/** Immutable exact real expression; constants come from [real], integers embed through [asRealExpression]. */
+@Suppress("TooManyFunctions") // One method per real operator, as in the Kotlin and Java APIs.
 @JsExport
 class RealExpression internal constructor(
     internal val expr: RealExpr,
@@ -13,9 +14,15 @@ class RealExpression internal constructor(
     /** Exact difference. */
     fun minus(other: RealExpression): RealExpression = RealExpression(expr - other.expr)
 
+    /** Exact product. */
+    fun times(other: RealExpression): RealExpression = RealExpression(expr * other.expr)
+
+    /** Exact square. */
+    fun square(): RealExpression = RealExpression(expr.square())
+
     /**
      * Scales by an exact constant, a number read as the decimal it is written as or a string `p`, `p/q` or `p.d`, as
-     * by [real]; products stay linear.
+     * by [real].
      */
     fun scale(factor: Any): RealExpression = RealExpression(expr * rationalOf(factor))
 

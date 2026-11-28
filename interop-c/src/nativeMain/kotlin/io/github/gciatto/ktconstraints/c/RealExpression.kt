@@ -1,6 +1,5 @@
 package io.github.gciatto.ktconstraints.c
 
-import io.github.gciatto.ktconstraints.core.evaluation.GroundEvaluator
 import io.github.gciatto.ktconstraints.core.real.RealExpr
 
 /** Immutable exact real expression; constants come from [realConstant], integers embed through [IntExpression.toReal]. */
@@ -13,13 +12,11 @@ class RealExpression internal constructor(
     /** Exact difference. */
     fun minus(other: RealExpression): RealExpression = RealExpression(expr - other.expr)
 
-    /** Exact product with a ground factor; null when both factors mention variables, which reals cannot express. */
-    fun times(other: RealExpression): RealExpression? =
-        when {
-            expr.variables.isEmpty() -> RealExpression(other.expr * GroundEvaluator.evaluate(expr))
-            other.expr.variables.isEmpty() -> RealExpression(expr * GroundEvaluator.evaluate(other.expr))
-            else -> null
-        }
+    /** Exact product. */
+    fun times(other: RealExpression): RealExpression = RealExpression(expr * other.expr)
+
+    /** Exact square. */
+    fun square(): RealExpression = RealExpression(expr.square())
 
     /** Exact negation. */
     fun negate(): RealExpression = RealExpression(-expr)
