@@ -28,6 +28,7 @@ class KotlinBackend(
                 SolverCapability.ASSUMPTIONS,
                 SolverCapability.INTEGER_ARITHMETIC,
                 SolverCapability.REAL_ARITHMETIC,
+                SolverCapability.CONVEX_QP,
                 SolverCapability.BITVECTORS,
                 SolverCapability.GLOBAL_CONSTRAINTS,
                 SolverCapability.UNSAT_CORES,
