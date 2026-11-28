@@ -44,8 +44,8 @@ class DefaultBackendsSpec :
                 }
             val failure = AutoBackend.load().use { auto -> shouldThrow<UnsupportedModelException> { auto.withSolver { it.solve(model) } } }
             val reasons = failure.report.unsupported
-            reasons.first() shouldBe "model: SMT_REAL"
-            reasons.any { "NONLINEAR_REAL_OBJECTIVES, which no registered backend offers" in it && "quadratic" in it } shouldBe true
-            reasons.filter { "rejected" in it }.filterNot { "Missing capability: NONLINEAR_REAL_OBJECTIVES" in it } shouldBe emptyList()
+            reasons.first() shouldBe "model: MIXED_INTEGER_QUADRATIC_PROGRAM"
+            reasons.any { "NONCONVEX_MIQP, which no registered backend offers" in it && "quadratic" in it } shouldBe true
+            reasons.filter { "rejected" in it }.filterNot { "Missing capability: NONCONVEX_MIQP" in it } shouldBe emptyList()
         }
     })

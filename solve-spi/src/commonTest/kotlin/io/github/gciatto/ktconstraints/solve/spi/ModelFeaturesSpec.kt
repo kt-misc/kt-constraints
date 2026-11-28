@@ -31,6 +31,7 @@ import io.github.gciatto.ktconstraints.core.real.RealLiteral
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.core.real.relation.RealLessThan
 import io.github.gciatto.ktconstraints.model.ConstraintModel
+import io.github.gciatto.ktconstraints.model.ConstraintScope
 import io.github.gciatto.ktconstraints.solve.SolverCapability
 import io.github.gciatto.ktconstraints.solve.spi.feature.GlobalKind
 import io.github.gciatto.ktconstraints.solve.spi.feature.ModelFeatures
@@ -136,6 +137,45 @@ class ModelFeaturesSpec :
                     ProblemClass.BINARY_PROGRAM,
                 ),
                 Triple(
+                    "quadratic-program",
+                    ConstraintModel.of {
+                        val x = realVar("x")
+                        val y = realVar("y")
+                        add((x + y) le 10)
+                        minimize((x - 3).square() + (y - 2).square())
+                    },
+                    ProblemClass.QUADRATIC_PROGRAM,
+                ),
+                Triple(
+                    "mixed-integer-quadratic-program",
+                    ConstraintModel.of {
+                        val x = realVar("x")
+                        val z = intVar("z", 0..10)
+                        add(x ge 0)
+                        minimize((x - z).square())
+                    },
+                    ProblemClass.MIXED_INTEGER_QUADRATIC_PROGRAM,
+                ),
+                Triple(
+                    "binary-quadratic-program",
+                    ConstraintModel.of {
+                        val a = intVar("a", 0..1)
+                        val b = intVar("b", 0..1)
+                        add((a + b) le 1)
+                        minimize(a * b - a)
+                    },
+                    ProblemClass.BINARY_QUADRATIC_PROGRAM,
+                ),
+                Triple(
+                    "quadratic-constraint",
+                    ConstraintModel.of {
+                        val x = realVar("x")
+                        add(x.square() le 1)
+                        minimize(x.square())
+                    },
+                    ProblemClass.SMT_REAL,
+                ),
+                Triple(
                     "bit-vectors",
                     ConstraintModel.of {
                         val v = bitVecVar("v", 8)
@@ -164,7 +204,7 @@ class ModelFeaturesSpec :
             features.nonlinear shouldBe true
             features.reified shouldBe true
             features.globals shouldBe setOf(GlobalKind.ALL_DIFFERENT)
-            features.objective shouldBe ObjectiveKind.NONLINEAR
+            features.objective shouldBe ObjectiveKind.QUADRATIC
             features.variables shouldBe 3
             features.constraints shouldBe 2
             features.maxMagnitude shouldBe BigInteger.of(20_000)
@@ -181,8 +221,9 @@ class ModelFeaturesSpec :
                 }
             val features = ModelFeatures.of(quadratic)
             features.realObjective shouldBe true
-            features.objective shouldBe ObjectiveKind.NONLINEAR
-            Heuristics.requiredCapabilities(features) shouldContain SolverCapability.NONLINEAR_REAL_OBJECTIVES
+            features.objective shouldBe ObjectiveKind.QUADRATIC
+            features.problemClass shouldBe ProblemClass.MIXED_INTEGER_QUADRATIC_PROGRAM
+            Heuristics.requiredCapabilities(features) shouldContain SolverCapability.NONCONVEX_MIQP
             val integerProduct =
                 ConstraintModel.of {
                     val x = intVar("x", 0..3)
@@ -200,14 +241,96 @@ class ModelFeaturesSpec :
                 }
             val features = ModelFeatures.of(model)
             features.nonlinear shouldBe true
-            features.objective shouldBe ObjectiveKind.NONLINEAR
-            Heuristics.requiredCapabilities(features) shouldContain SolverCapability.NONLINEAR_REAL_OBJECTIVES
+            features.objective shouldBe ObjectiveKind.QUADRATIC
+            Heuristics.requiredCapabilities(features) shouldContain SolverCapability.NONCONVEX_QP
             val scaled =
                 ConstraintModel.of {
                     val x = realVar("x")
                     minimize(RealProduct(x, RealLiteral(Rational.of(2))))
                 }
             ModelFeatures.of(scaled).nonlinear shouldBe false
+        }
+
+        test("model-features/quadratic-objectives-are-normalized-and-classified-exactly") {
+            fun features(build: ConstraintScope.() -> Unit) = ModelFeatures.of(ConstraintModel.of(build))
+            val convex =
+                features {
+                    val x = realVar("x")
+                    val y = realVar("y")
+                    minimize((x + y - 1).square())
+                }
+            convex.objective shouldBe ObjectiveKind.QUADRATIC
+            convex.convexObjective shouldBe true
+            val maximizedConvex =
+                features {
+                    val x = realVar("x")
+                    maximize(x.square())
+                }
+            maximizedConvex.convexObjective shouldBe false
+            val concave =
+                features {
+                    val x = realVar("x")
+                    maximize(-x.square() + x)
+                }
+            concave.convexObjective shouldBe true
+            val cancelling =
+                features {
+                    val x = realVar("x")
+                    val y = realVar("y")
+                    minimize((x + y).square() - x.square() - (x * y) * 2 - y.square() + x)
+                }
+            cancelling.objective shouldBe ObjectiveKind.LINEAR
+            cancelling.nonlinear shouldBe false
+            cancelling.problemClass shouldBe ProblemClass.LINEAR_PROGRAM
+            val cubic =
+                features {
+                    val x = realVar("x")
+                    minimize(x.square() * x)
+                }
+            cubic.objective shouldBe ObjectiveKind.NONLINEAR
+            cubic.convexObjective shouldBe false
+        }
+
+        test("model-features/quadratic-programs-require-their-convexity-class") {
+            fun required(build: ConstraintScope.() -> Unit) =
+                Heuristics.requiredCapabilities(ModelFeatures.of(ConstraintModel.of(build)))
+            val quadratic =
+                listOf(
+                    SolverCapability.CONVEX_QP,
+                    SolverCapability.NONCONVEX_QP,
+                    SolverCapability.CONVEX_MIQP,
+                    SolverCapability.NONCONVEX_MIQP,
+                    SolverCapability.NONLINEAR_REAL_OBJECTIVES,
+                )
+            required {
+                val x = realVar("x")
+                minimize(x.square())
+            }.intersect(quadratic) shouldBe setOf(SolverCapability.CONVEX_QP)
+            required {
+                val x = realVar("x")
+                val y = realVar("y")
+                minimize(x * y)
+            }.intersect(quadratic) shouldBe setOf(SolverCapability.NONCONVEX_QP)
+            required {
+                val x = realVar("x")
+                val z = intVar("z", 0..10)
+                minimize((x - z).square())
+            }.intersect(quadratic) shouldBe setOf(SolverCapability.CONVEX_MIQP)
+            required {
+                val x = realVar("x")
+                val z = intVar("z", 0..10)
+                maximize((x - z).square())
+            }.intersect(quadratic) shouldBe setOf(SolverCapability.NONCONVEX_MIQP)
+            required {
+                val x = realVar("x")
+                add(x.square() le 1)
+                minimize(x.square())
+            }.intersect(quadratic) shouldBe setOf(SolverCapability.NONLINEAR_REAL_OBJECTIVES)
+            required {
+                val a = intVar("a", 0..1)
+                val b = intVar("b", 0..1)
+                minimize(a * b)
+            }.intersect(quadratic) shouldBe emptySet()
         }
 
         test("model-features/min-and-max-are-globals") {
