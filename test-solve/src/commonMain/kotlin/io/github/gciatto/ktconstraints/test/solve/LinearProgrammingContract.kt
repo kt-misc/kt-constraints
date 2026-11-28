@@ -74,12 +74,12 @@ fun linearProgrammingContract(
     }
 }
 
-private fun absolute(value: Rational): Rational = if (value < Rational.ZERO) -value else value
+internal fun absolute(value: Rational): Rational = if (value < Rational.ZERO) -value else value
 
 /** `1e-6 · max(1, |value|)`. */
-private fun relative(value: Rational): Rational = Rational.of(1, 1_000_000) * maxOf(Rational.ONE, absolute(value))
+internal fun relative(value: Rational): Rational = Rational.of(1, 1_000_000) * maxOf(Rational.ONE, absolute(value))
 
-private fun validateObjective(
+internal fun validateObjective(
     model: ConstraintModel,
     result: SolveResult,
 ) {
@@ -88,7 +88,7 @@ private fun validateObjective(
     result.realObjectiveValue shouldBe GroundEvaluator.evaluate(objective, assignment)
 }
 
-private fun validate(
+internal fun validate(
     model: ConstraintModel,
     result: SolveResult,
 ) {

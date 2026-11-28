@@ -2,6 +2,7 @@ package io.github.gciatto.ktconstraints.solve.highs
 
 import io.github.gciatto.ktconstraints.solve.NumericTolerance
 import io.github.gciatto.ktconstraints.test.solve.linearProgrammingContract
+import io.github.gciatto.ktconstraints.test.solve.quadraticProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.core.spec.style.FunSpec
 
@@ -15,4 +16,5 @@ class HighsJsSpec :
         val loaded = { backend ?: throw IllegalStateException("highs did not load: $loadFailure", loadFailure) }
         include(solverContract(enumeration = false, globals = false) { loaded().createSolver() })
         include(linearProgrammingContract(NumericTolerance()) { loaded().createSolver() })
+        include(quadraticProgrammingContract(NumericTolerance(), mixedInteger = false) { loaded().createSolver() })
     })
