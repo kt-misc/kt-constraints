@@ -8,6 +8,9 @@ enum class ObjectiveKind {
     /** A linear integer or real expression. */
     LINEAR,
 
-    /** An integer expression with products of variables or other non-linear nodes. */
+    /** An integer or real polynomial of degree two, once products are expanded and like terms collected. */
+    QUADRATIC,
+
+    /** An expression that is no polynomial of degree at most two. */
     NONLINEAR,
 }

@@ -6,7 +6,9 @@ import io.github.gciatto.ktconstraints.solve.spi.feature.ModelFeatures
 
 private fun hint(capability: SolverCapability): String =
     when (capability) {
-        SolverCapability.NONLINEAR_REAL_OBJECTIVES -> " (the real objective multiplies variables, as a quadratic objective does)"
+        SolverCapability.NONLINEAR_REAL_OBJECTIVES -> " (the real objective is not quadratic over linear relations)"
+        SolverCapability.CONVEX_QP, SolverCapability.CONVEX_MIQP -> " (the objective is convex quadratic)"
+        SolverCapability.NONCONVEX_QP, SolverCapability.NONCONVEX_MIQP -> " (the objective is non-convex quadratic)"
         else -> ""
     }
 

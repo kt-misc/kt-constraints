@@ -17,6 +17,15 @@ enum class ProblemClass {
     /** Linear relations over reals and integers, with a linear objective if any: a mixed-integer linear program. */
     MIXED_INTEGER_PROGRAM,
 
+    /** Linear relations over reals only, with a quadratic objective: a quadratic program. */
+    QUADRATIC_PROGRAM,
+
+    /** Linear relations over reals and integers, with a quadratic objective: a mixed-integer quadratic program. */
+    MIXED_INTEGER_QUADRATIC_PROGRAM,
+
+    /** Linear relations over `0..1` integers only, with a quadratic objective, such as a QUBO. */
+    BINARY_QUADRATIC_PROGRAM,
+
     /** Integer arithmetic with products of variables. */
     NONLINEAR_INTEGER,
 

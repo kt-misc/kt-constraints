@@ -32,6 +32,8 @@ import io.github.gciatto.ktconstraints.core.integer.arithmetic.LinearSum
 import io.github.gciatto.ktconstraints.core.real.RealVar
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.model.ConstraintModel
+import io.github.gciatto.ktconstraints.solve.spi.algebra.Convexity
+import io.github.gciatto.ktconstraints.solve.spi.algebra.PolynomialNormalizer
 import org.gciatto.kt.math.BigInteger
 
 /** What a model uses, computed in one walk; the input of ranking heuristics and of benchmark evidence lookups. */
@@ -44,7 +46,7 @@ class ModelFeatures private constructor(
     val usesReals: Boolean,
     /** Whether bit-vectors occur. */
     val usesBitVectors: Boolean,
-    /** Whether a product multiplies two variable factors, in a constraint or the objective. */
+    /** Whether a product multiplies two variable factors in a constraint, or the objective is not linear once expanded. */
     val nonlinear: Boolean,
     /** Whether a relation or global sits under a Boolean connective other than top-level conjunction. */
     val reified: Boolean,
@@ -66,6 +68,12 @@ class ModelFeatures private constructor(
     val binaryIntegers: Boolean,
     /** Whether the objective is real rather than integer. */
     val realObjective: Boolean,
+    /**
+     * Whether optimizing the objective is a convex problem over the whole space, decided exactly: true without an
+     * objective or with a linear one, false for objectives that are no polynomial of degree at most two.
+     */
+    val convexObjective: Boolean,
+    private val nonlinearConstraints: Boolean,
 ) {
     /**
      * Whether the model is a linear program in the broad sense: a conjunction of linear relations over integers, reals
@@ -73,15 +81,22 @@ class ModelFeatures private constructor(
      */
     val linear: Boolean get() = !logic && !reified && globals.isEmpty() && !nonlinear && !usesBitVectors
 
+    /** Whether every constraint is linear and the objective quadratic. */
+    private val quadraticProgram: Boolean
+        get() = objective == ObjectiveKind.QUADRATIC && !logic && !reified && globals.isEmpty() && !nonlinearConstraints
+
     /** The family heuristics and benchmark evidence key on; the most specialised sort wins. */
     val problemClass: ProblemClass
         get() =
             when {
                 usesBitVectors -> ProblemClass.SMT_BITVECTOR
+                usesReals && quadraticProgram ->
+                    if (usesIntegers) ProblemClass.MIXED_INTEGER_QUADRATIC_PROGRAM else ProblemClass.QUADRATIC_PROGRAM
                 usesReals && linear -> if (usesIntegers) ProblemClass.MIXED_INTEGER_PROGRAM else ProblemClass.LINEAR_PROGRAM
                 usesReals -> ProblemClass.SMT_REAL
                 !usesIntegers -> ProblemClass.PURE_BOOLEAN
                 globals.isNotEmpty() || reified -> ProblemClass.CP_GLOBALS
+                quadraticProgram && binaryIntegers -> ProblemClass.BINARY_QUADRATIC_PROGRAM
                 nonlinear || objective == ObjectiveKind.NONLINEAR -> ProblemClass.NONLINEAR_INTEGER
                 linear && binaryIntegers -> ProblemClass.BINARY_PROGRAM
                 else -> ProblemClass.LINEAR_INTEGER
@@ -89,18 +104,42 @@ class ModelFeatures private constructor(
 
     /** Feature walk. */
     companion object {
+        private val CONVEX = setOf(Convexity.STRICTLY_CONVEX, Convexity.CONVEX)
+        private val CONCAVE = setOf(Convexity.STRICTLY_CONCAVE, Convexity.CONCAVE)
+
         /** Extracts the features of [model]. */
         fun of(model: ConstraintModel): ModelFeatures {
             val walk = Walk()
             model.variables.forEach { walk.variable(it.sort, it) }
             model.constraints.forEach { walk.constraint(it) }
-            val objective = model.objective?.let { walk.objective(it.expression) } ?: ObjectiveKind.NONE
+            val nonlinearConstraints = walk.nonlinear
+            val index = model.variables.withIndex().associate { (i, v) -> v.id to i }
+            val polynomial = model.objective?.let { PolynomialNormalizer({ index[it] }).polynomial(it.expression) }
+            val structural = model.objective?.let { walk.objective(it.expression) } ?: ObjectiveKind.NONE
+            val objective =
+                when {
+                    structural == ObjectiveKind.NONE -> ObjectiveKind.NONE
+                    polynomial == null -> structural
+                    polynomial.isAffine -> ObjectiveKind.LINEAR
+                    else -> ObjectiveKind.QUADRATIC
+                }
+            val convexObjective =
+                when (objective) {
+                    ObjectiveKind.NONE, ObjectiveKind.LINEAR -> true
+                    ObjectiveKind.NONLINEAR -> false
+                    ObjectiveKind.QUADRATIC -> {
+                        val shape = Convexity.of(requireNotNull(polynomial).hessian, model.variables.size)
+                        val maximize = requireNotNull(model.objective).maximize
+                        shape == Convexity.LINEAR ||
+                            if (maximize) shape in CONCAVE else shape in CONVEX
+                    }
+                }
             return ModelFeatures(
                 usesBooleans = walk.booleans,
                 usesIntegers = walk.integers,
                 usesReals = walk.reals,
                 usesBitVectors = walk.bitVectors,
-                nonlinear = walk.nonlinear,
+                nonlinear = nonlinearConstraints || objective == ObjectiveKind.QUADRATIC || objective == ObjectiveKind.NONLINEAR,
                 reified = walk.reified,
                 globals = walk.globals.sortedBy { it.ordinal }.toSet(),
                 objective = objective,
@@ -111,6 +150,8 @@ class ModelFeatures private constructor(
                 logic = walk.logic,
                 binaryIntegers = walk.binary,
                 realObjective = model.objective?.expression?.sort == Sort.Real,
+                convexObjective = convexObjective,
+                nonlinearConstraints = nonlinearConstraints,
             )
         }
     }

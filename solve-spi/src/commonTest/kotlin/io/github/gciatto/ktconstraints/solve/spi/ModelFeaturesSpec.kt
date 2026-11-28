@@ -292,8 +292,7 @@ class ModelFeaturesSpec :
         }
 
         test("model-features/quadratic-programs-require-their-convexity-class") {
-            fun required(build: ConstraintScope.() -> Unit) =
-                Heuristics.requiredCapabilities(ModelFeatures.of(ConstraintModel.of(build)))
+            fun required(build: ConstraintScope.() -> Unit) = Heuristics.requiredCapabilities(ModelFeatures.of(ConstraintModel.of(build)))
             val quadratic =
                 listOf(
                     SolverCapability.CONVEX_QP,
