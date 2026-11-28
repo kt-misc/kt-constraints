@@ -141,8 +141,8 @@ A real objective with logic or globals is rejected by linear lowering. For optim
 `metadata.statistics["technique"]` reports `branch-and-bound` or `sat`.
 
 Inspect `SolverRegistry.rank`'s `features`, `rejections`, `diagnosis` and `unmetCapabilities` to understand eligibility.
-Real expressions can multiply variables (`x * y`, `x.square()`), and the HiGHS routes optimize convex quadratic objectives over
-linear relations on reals, under explicit `numericTolerance`. A quadratic objective over linear relations needs `CONVEX_QP`, `CONVEX_MIQP`, `NONCONVEX_QP` or `NONCONVEX_MIQP`,
+Real expressions can multiply variables (`x * y`, `x.square()`), and `kotlin/direct` optimizes convex quadratic objectives over
+linear relations on reals exactly (HiGHS too, under explicit `numericTolerance`). A quadratic objective over linear relations needs `CONVEX_QP`, `CONVEX_MIQP`, `NONCONVEX_QP` or `NONCONVEX_MIQP`,
 depending on its exact convexity and on integer variables, and any other non-linear real objective needs
 `NONLINEAR_REAL_OBJECTIVES`; diagnostics name the missing capability. See [selection](../explanation/backends/selection.md)
 and [techniques and internal certificates](../explanation/pure-kotlin-solver.md#choosing-the-technique).

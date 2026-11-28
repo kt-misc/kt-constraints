@@ -231,11 +231,12 @@ The route reads the model's structure ([`ModelFeatures`](backends/selection.md#2
 
 | Model | Technique | Why |
 |---|---|---|
-| A real objective | Branch and bound over the exact simplex | The SAT engine does not optimize real objectives |
+| A convex quadratic real objective over linear relations on reals only | Exact quadratic programming | Every answer is certified: KKT multipliers for an optimum, a Farkas vector for infeasibility, a ray along the Hessian's kernel for unboundedness |
+| Any other real objective | Branch and bound over the exact simplex | The SAT engine does not optimize real objectives |
 | An integer objective over a **linear** model: a 0-1, linear integer or mixed-integer program | Branch and bound over the exact simplex | On the benchmark families it beat the SAT encoding everywhere: 3 ms against 57 ms on a 26-item 0-1 knapsack, 8 ms against 1 s on an integer program, and 5 ms against a 20 s timeout on knapsacks whose items can be taken 50 times |
 | Satisfaction and its enumeration; integer optimization with Boolean logic, globals or products | The SAT engine, with the exact simplex as its real theory | Branch and bound reports one optimum, not every solution, and does not take logic or globals |
 
-A linear model whose translation to a linear program fails falls back to the SAT engine. Optimization completion results record the choice in the `technique` statistic: `branch-and-bound` or `sat`. Batch satisfaction may omit stream completion statistics. A real objective that multiplies variables, such as a quadratic one, needs a capability no bundled route offers, so automatic selection rejects it before any route runs and names that requirement.
+A linear model whose translation to a linear program fails falls back to the SAT engine. Optimization completion results record the choice in the `technique` statistic: `quadratic-programming`, `branch-and-bound` or `sat`. Batch satisfaction may omit stream completion statistics. Quadratic programming rejects strict inequalities and non-convex objectives; mixed-integer quadratic objectives are rejected too, unless automatic solving can linearize them exactly (see [selection](backends/selection.md)).
 
 ## Linear programs: the exact simplex
 
