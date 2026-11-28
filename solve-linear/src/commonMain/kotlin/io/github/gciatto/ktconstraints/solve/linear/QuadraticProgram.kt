@@ -22,6 +22,19 @@ class QuadraticProgram internal constructor(
     /** Whether any row is a strict inequality. */
     val hasStrictRows: Boolean get() = rows.any { it.relation == LinearRelation.LESS }
 
+    /** The exact shape of the objective over every column, ignoring constraints; [Convexity.LINEAR] without one. */
+    val convexity: Convexity by lazy { objective?.let { Convexity.of(it.hessian, columns.size) } ?: Convexity.LINEAR }
+
+    /** Whether optimizing is a convex problem: minimizing a convex, or maximizing a concave, objective. */
+    val isConvex: Boolean
+        get() =
+            when (convexity) {
+                Convexity.LINEAR -> true
+                Convexity.STRICTLY_CONVEX, Convexity.CONVEX -> objective?.maximize == false
+                Convexity.STRICTLY_CONCAVE, Convexity.CONCAVE -> objective?.maximize == true
+                Convexity.INDEFINITE -> false
+            }
+
     /** Translation of models. */
     companion object {
         /** The exact program of [model]; fails with every unsupported construct when it is not quadratic. */
