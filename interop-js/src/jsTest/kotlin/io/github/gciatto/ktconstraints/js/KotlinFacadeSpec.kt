@@ -3,6 +3,7 @@
 package io.github.gciatto.ktconstraints.js
 
 import io.github.gciatto.ktconstraints.core.Rational
+import io.github.gciatto.ktconstraints.core.evaluation.GroundEvaluator
 import io.github.gciatto.ktconstraints.core.integer.IntLiteral
 import io.github.gciatto.ktconstraints.core.real.RealLiteral
 import io.github.gciatto.ktconstraints.js.expression.BoolExpression
@@ -81,6 +82,28 @@ class KotlinFacadeSpec :
             shouldThrow<IllegalArgumentException> { real("1e3") }
             shouldThrow<IllegalArgumentException> { rational(1.0, 0.0) }
             shouldThrow<IllegalArgumentException> { real(true) }
+        }
+
+        test("expressions/quadratic-products-are-exact") {
+            val builder = ModelBuilder()
+            val x = builder.realVar("x")
+            val y = builder.realVar("y")
+            x.times(y).expr.variables shouldBe (x.expr.variables + y.expr.variables)
+            x.square().expr shouldBe x.times(x).expr
+            val a = real("-1/3")
+            val b = real("2/5")
+            GroundEvaluator.evaluate(a.times(b).expr) shouldBe Rational.of(-2, 15)
+            GroundEvaluator.evaluate(a.square().expr) shouldBe Rational.of(1, 9)
+            GroundEvaluator.evaluate(int(3).square().expr) shouldBe BigInteger.of(9)
+            GroundEvaluator.evaluate(int(3).toReal().times(b).expr) shouldBe Rational.of(6, 5)
+            GroundEvaluator.evaluate(b.times(int(3).toReal()).expr) shouldBe Rational.of(6, 5)
+            GroundEvaluator.evaluate(
+                a
+                    .times(b)
+                    .plus(a.square())
+                    .scale(-3)
+                    .expr,
+            ) shouldBe Rational.of(1, 15)
         }
 
         test("portable facade resolves a JavaScript Promise with an exact bigint") {

@@ -82,6 +82,16 @@ export async function runChecks(backend: Backend, profile: Profile, log: (line: 
         check(rejected, `inexact literal accepted: ${invalid}`);
     }
 
+    const quadraticBuilder = new ModelBuilder();
+    const realX = quadraticBuilder.realVar("x");
+    const realY = quadraticBuilder.realVar("y");
+    const integerX = quadraticBuilder.intVar("i", -3n, 3n);
+    check(realX.times(realY) instanceof RealExpression, "real variable product");
+    check(realX.square() instanceof RealExpression, "real square");
+    check(integerX.square() instanceof IntExpression, "integer square");
+    check(integerX.toReal().times(realY) instanceof RealExpression, "mixed product");
+    check(realY.times(asRealExpression(integerX)) instanceof RealExpression, "reverse mixed product");
+
     // Satisfaction with method-based expressions: x + y = 10, x > y, all different.
     await step("satisfaction", async solver => {
         const builder = new ModelBuilder();

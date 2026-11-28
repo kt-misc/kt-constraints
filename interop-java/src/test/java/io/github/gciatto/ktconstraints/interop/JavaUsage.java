@@ -2,6 +2,7 @@ package io.github.gciatto.ktconstraints.interop;
 
 import io.github.gciatto.ktconstraints.core.Rational;
 import io.github.gciatto.ktconstraints.core.bool.BoolExpr;
+import io.github.gciatto.ktconstraints.core.evaluation.GroundEvaluator;
 import io.github.gciatto.ktconstraints.core.integer.IntVar;
 import io.github.gciatto.ktconstraints.core.real.RealVar;
 import io.github.gciatto.ktconstraints.dsl.Expressions;
@@ -44,6 +45,21 @@ import org.gciatto.kt.math.JvmUtils;
 /** Compiled by javac: exercises the Java modelling and solving boundary without Kotlin receivers or suspension. */
 public final class JavaUsage {
     private JavaUsage() { }
+
+    /** Quadratic expressions are callable from Java and evaluate with exact rational bindings. */
+    public static void quadraticExpressions() {
+        ConstraintScope scope = ConstraintScope.empty();
+        RealVar x = scope.realVar("x");
+        RealVar y = scope.realVar("y");
+        IntVar i = scope.intVar("i", -3, 3);
+        Assignment values = Assignment.of(Collections.emptyMap(), Map.of(i, BigInteger.of(3)),
+                Map.of(x, Rational.of(-1, 3), y, Rational.of(2, 5)));
+        check(GroundEvaluator.evaluate(x.times(y), values).equals(Rational.of(-2, 15)), "exact real product");
+        check(GroundEvaluator.evaluate(x.square(), values).equals(Rational.of(1, 9)), "real square");
+        check(GroundEvaluator.evaluate(i.times(y), values).equals(Rational.of(6, 5)), "mixed product");
+        check(GroundEvaluator.evaluate(y.times(i), values).equals(Rational.of(6, 5)), "reverse mixed product");
+        check(GroundEvaluator.evaluate(i.square(), values).equals(BigInteger.of(9)), "integer square");
+    }
 
     /** Blocking satisfaction: x + y = 10, x > y, all different, over 1..10. */
     public static void satisfy(SolverBackend backend) {
