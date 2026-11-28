@@ -162,7 +162,9 @@ both the solver and the backend runtime.
 | `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC`, `BITVECTORS` | Numeric expression families; whole-model support still applies |
 | `INCREMENTAL_OPTIMIZATION` | Optimize a per-call objective over active session assertions |
 | `FLOATING_POINT_REALS` | Real arithmetic under explicit `numericTolerance` consent |
-| `NONLINEAR_REAL_OBJECTIVES` | Nonlinear real optimization; no bundled route declares it |
+| `CONVEX_QP`, `CONVEX_MIQP` | Convex quadratic objectives over linear relations, without and with integers; no bundled route declares them |
+| `NONCONVEX_QP`, `NONCONVEX_MIQP` | Any quadratic objective over linear relations, to global optimality; no bundled route declares them |
+| `NONLINEAR_REAL_OBJECTIVES` | Other nonlinear real optimization; no bundled route declares it |
 | `GLOBAL_CONSTRAINTS` | Structured constraints such as all-different; native handling or exact lowering depends on the route |
 
 See [Solvers and routes](solvers-and-routes.md) for actual descriptors and numeric subsets and [Platform availability](platform-availability.md) for supported execution environments.

@@ -54,7 +54,7 @@ Adapters using mixed integer programming (MIP) translate integer and Boolean mod
 
 Classification checks bit-vectors first, then linear programs over reals, other reals, pure Booleans, globals/reification, nonlinear arithmetic, 0-1 programs, and finally linear integers. A class is a selection hint; only the backend support check establishes compatibility.
 
-Selection exposes `diagnosis` and `unmetCapabilities` when no route is eligible. For example, a nonlinear real objective requires `NONLINEAR_REAL_OBJECTIVES`, which no bundled route declares. This capability diagnostic does not add products of real variables to the built-in expression language. Route choice and the Kotlin engine's internal SAT/simplex technique choice are separate; see [techniques](../explanation/pure-kotlin-solver.md#choosing-the-technique) and [LP/MILP usage](../how-to/linear-programs.md).
+Selection exposes `diagnosis` and `unmetCapabilities` when no route is eligible. For example, a convex quadratic real objective over linear relations requires `CONVEX_QP`, which no bundled route declares yet. Route choice and the Kotlin engine's internal SAT/simplex technique choice are separate; see [techniques](../explanation/pure-kotlin-solver.md#choosing-the-technique) and [LP/MILP usage](../how-to/linear-programs.md).
 
 ## Ranking extension points
 

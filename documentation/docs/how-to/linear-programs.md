@@ -141,8 +141,10 @@ A real objective with logic or globals is rejected by linear lowering. For optim
 `metadata.statistics["technique"]` reports `branch-and-bound` or `sat`.
 
 Inspect `SolverRegistry.rank`'s `features`, `rejections`, `diagnosis` and `unmetCapabilities` to understand eligibility.
-No bundled route supports nonlinear real objectives; diagnostics name `NONLINEAR_REAL_OBJECTIVES` when needed.
-The built-in real expression language itself has no product of real variables. See [selection](../explanation/backends/selection.md)
+Real expressions can multiply variables (`x * y`, `x.square()`), but no bundled route optimizes such objectives yet:
+a quadratic objective over linear relations needs `CONVEX_QP`, `CONVEX_MIQP`, `NONCONVEX_QP` or `NONCONVEX_MIQP`,
+depending on its exact convexity and on integer variables, and any other non-linear real objective needs
+`NONLINEAR_REAL_OBJECTIVES`; diagnostics name the missing capability. See [selection](../explanation/backends/selection.md)
 and [techniques and internal certificates](../explanation/pure-kotlin-solver.md#choosing-the-technique).
 Kotlin checks exact primal/dual evidence, Farkas refutations and unbounded rays internally; `SolveResult` does not
 export certificates. MILP proof also depends on branch-and-bound search. Z3 confirms attained optima and
