@@ -39,21 +39,33 @@ import io.github.gciatto.ktconstraints.model.isReal
 /** One walk of a model into columns, rows and objective; [unsupported] lists every construct outside the fragment. */
 internal class LinearTranslation(
     private val model: ConstraintModel,
+    quadraticObjective: Boolean = false,
 ) {
     val unsupported = linkedSetOf<String>()
     private val index: Map<VariableId, Int> = model.variables.withIndex().associate { (i, v) -> v.id to i }
     private val columns: List<LinearColumn?> = model.variables.map { column(it) }
     private val rows = mutableListOf<LinearRow>()
-    private val objective: LinearObjective? =
-        model.objective?.let { goal ->
-            affine(goal.expression)?.let { LinearObjective(it.terms, it.constant, goal.maximize, goal.isReal) }
-        }
+    private val goal: Polynomial? =
+        model.objective?.let { if (quadraticObjective) polynomial(it.expression) else affine(it.expression)?.let(Polynomial::of) }
 
     init {
         model.constraints.forEach { constraint(it) }
     }
 
-    fun program(): LinearProgram = LinearProgram(columns.map { requireNotNull(it) }, rows.toList(), objective)
+    fun program(): LinearProgram {
+        val objective =
+            model.objective?.let {
+                requireNotNull(goal).linear.let { linear ->
+                    LinearObjective(linear.terms, linear.constant, it.maximize, it.isReal)
+                }
+            }
+        return LinearProgram(columns.map { requireNotNull(it) }, rows.toList(), objective)
+    }
+
+    fun quadraticProgram(): QuadraticProgram {
+        val objective = model.objective?.let { QuadraticObjective.of(requireNotNull(goal), it.maximize, it.isReal) }
+        return QuadraticProgram(columns.map { requireNotNull(it) }, rows.toList(), objective)
+    }
 
     private fun column(variable: Variable): LinearColumn? =
         when (variable) {

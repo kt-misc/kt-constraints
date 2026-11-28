@@ -37,7 +37,8 @@ class QuadraticProgramSpec :
         test("quadratic-program/keeps-linear-rows-and-columns") {
             val program = QuadraticProgram.of(example())
             program.columns.map { it.variable.name } shouldBe listOf("x", "y")
-            program.rows shouldBe listOf(LinearRow(mapOf(0 to Rational.ONE, 1 to Rational.ONE), LinearRelation.LESS_OR_EQUAL, Rational.of(10)))
+            program.rows shouldBe
+                listOf(LinearRow(mapOf(0 to Rational.ONE, 1 to Rational.ONE), LinearRelation.LESS_OR_EQUAL, Rational.of(10)))
             program.hasIntegers shouldBe false
             program.hasStrictRows shouldBe false
         }
