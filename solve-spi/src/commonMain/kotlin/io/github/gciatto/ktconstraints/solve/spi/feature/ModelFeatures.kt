@@ -30,6 +30,7 @@ import io.github.gciatto.ktconstraints.core.integer.arithmetic.IntMin
 import io.github.gciatto.ktconstraints.core.integer.arithmetic.IntProduct
 import io.github.gciatto.ktconstraints.core.integer.arithmetic.LinearSum
 import io.github.gciatto.ktconstraints.core.real.RealVar
+import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import org.gciatto.kt.math.BigInteger
 
@@ -194,7 +195,7 @@ class ModelFeatures private constructor(
                 is Sort.BitVector -> bitVectors = true
             }
             when (node) {
-                is IntProduct -> if (children.all { it.variable }) nonlinear = true
+                is IntProduct, is RealProduct -> if (children.all { it.variable }) nonlinear = true
                 is IntLiteral -> record(node.value)
                 is LinearSum -> (node.coefficients + node.constant).forEach { record(it) }
                 is AllDifferent -> globals += GlobalKind.ALL_DIFFERENT

@@ -27,6 +27,7 @@ import io.github.gciatto.ktconstraints.core.real.RealLiteral
 import io.github.gciatto.ktconstraints.core.real.RealVar
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealDifference
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealNegation
+import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealScale
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealSum
 import io.github.gciatto.ktconstraints.core.real.relation.RealEquality
@@ -134,7 +135,8 @@ internal class LinearTranslation(
             is RealNegation -> affine(expression.operand)?.times(Rational.of(-1))
             is RealScale -> affine(expression.operand)?.times(expression.coefficient)
             is IntToReal -> affine(expression.operand)
-            is IntProduct -> product(expression)
+            is IntProduct -> product(expression, expression.left, expression.right)
+            is RealProduct -> product(expression, expression.left, expression.right)
             is BoolToInt -> indicator(expression.operand)
             else -> null.also { unsupported += "Non-linear expression: ${name(expression)}" }
         }
@@ -147,9 +149,13 @@ internal class LinearTranslation(
         }
     }
 
-    private fun product(expression: IntProduct): Affine? {
-        val left = affine(expression.left) ?: return null
-        val right = affine(expression.right) ?: return null
+    private fun product(
+        expression: Expr,
+        leftFactor: Expr,
+        rightFactor: Expr,
+    ): Affine? {
+        val left = affine(leftFactor) ?: return null
+        val right = affine(rightFactor) ?: return null
         return when {
             left.terms.isEmpty() -> right * left.constant
             right.terms.isEmpty() -> left * right.constant

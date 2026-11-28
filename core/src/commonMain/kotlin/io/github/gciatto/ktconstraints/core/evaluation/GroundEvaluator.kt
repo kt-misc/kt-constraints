@@ -41,6 +41,7 @@ import io.github.gciatto.ktconstraints.core.real.RealLiteral
 import io.github.gciatto.ktconstraints.core.real.RealVar
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealDifference
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealNegation
+import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealScale
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealSum
 import io.github.gciatto.ktconstraints.core.real.relation.RealEquality
@@ -153,6 +154,7 @@ object GroundEvaluator {
             is RealDifference -> (values[0] as Rational) - (values[1] as Rational)
             is RealNegation -> -(values[0] as Rational)
             is RealScale -> node.coefficient * (values[0] as Rational)
+            is RealProduct -> (values[0] as Rational) * (values[1] as Rational)
             is IntToReal -> Rational.of(values[0] as BigInteger)
             else -> throw IllegalArgumentException("Unsupported real expression: $node")
         }
