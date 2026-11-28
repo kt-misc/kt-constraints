@@ -3,8 +3,8 @@ package io.github.gciatto.ktconstraints.solve.kotlin.runtime
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
+import io.github.gciatto.ktconstraints.solve.kotlin.qp.ActiveSetQpSolver
 import io.github.gciatto.ktconstraints.solve.kotlin.qp.QpResult
-import io.github.gciatto.ktconstraints.solve.kotlin.qp.ReferenceQpSolver
 import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
 import io.github.gciatto.ktconstraints.solve.linear.LinearSolution
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
@@ -28,7 +28,7 @@ internal class KotlinQuadraticStream(
     private val options: SolveOptions,
     descriptor: SolverDescriptor,
     onClosed: () -> Unit,
-    private val solver: (QuadraticProgram) -> QpResult = ReferenceQpSolver::solve,
+    private val solver: (QuadraticProgram) -> QpResult = { ActiveSetQpSolver.solve(it) },
 ) : ManagedSolutionStream(descriptor, onClosed) {
     private val program = QuadraticProgram.of(model)
     private var completion: SolveCompleted? = null
