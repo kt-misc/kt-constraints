@@ -1,6 +1,7 @@
 package io.github.gciatto.ktconstraints.solve.kotlin.qp
 
 import io.github.gciatto.ktconstraints.core.Rational
+import io.github.gciatto.ktconstraints.solve.kotlin.lp.SimplexStopped
 import io.github.gciatto.ktconstraints.solve.kotlin.math.GaussianElimination
 import io.github.gciatto.ktconstraints.solve.kotlin.math.RationalMatrix
 import io.github.gciatto.ktconstraints.solve.linear.LinearRow
@@ -8,28 +9,40 @@ import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 
 /** Exact primal active-set optimization; every mathematical outcome is independently certified. */
 internal class ActiveSetQpSolver private constructor(
+    /** Original objective, used for exact returned objective values. */
     private val program: QuadraticProgram,
+    /** Continuous node data used by both search and certificate checks. */
+    private val problem: QuadraticProblem,
+    /** Cooperative interruption probe. */
+    private val stopped: () -> Boolean,
 ) {
-    private val problem = QuadraticProblem(program)
+    /** Independent active inequality indices in certificate order. */
     private val active = mutableListOf<Int>()
+
+    /** Current feasible primal point. */
     private var x = emptyList<Rational>()
+
+    /** Working inequalities followed by all equalities. */
     private val working: List<LinearRow> get() = active.map { problem.inequalities[it] } + problem.equalities
 
+    /** Finds a feasible start and runs at most the requested number of iterations. */
     private fun solve(iterationBudget: Int): QpResult {
         require(problem.supported && problem.convex) { "Active-set QP requires a convex continuous program without strict rows" }
-        val feasible = QuadraticFeasibility.simplex(problem.size, problem.inequalities + problem.equalities)
+        val feasible = QuadraticFeasibility.simplex(problem.size, problem.inequalities + problem.equalities, stopped)
         if (!feasible.check()) return QuadraticFeasibility.refutation(program, problem, feasible)
         x = List(problem.size) { feasible.valueOf(it).real }
         problem.inequalities.indices.forEach { i ->
             if (problem.along(problem.inequalities[i], x) == problem.inequalities[i].rhs) addIndependent(i)
         }
         repeat(iterationBudget) {
+            if (stopped()) throw SimplexStopped()
             val result = iterate()
             if (result != null) return result
         }
         return QpResult.Unknown
     }
 
+    /** Takes an active-set step or returns certified terminal evidence. */
     private fun iterate(): QpResult? {
         val gradient = problem.product(x).mapIndexed { i, value -> value + problem.costs[i] }
         val solution = kkt(gradient) ?: return nullStep(gradient)
@@ -45,6 +58,7 @@ internal class ActiveSetQpSolver private constructor(
         }
     }
 
+    /** Solves the equality-constrained Newton equations exactly. */
     private fun kkt(gradient: List<Rational>): List<Rational>? {
         val rows = working
         val n = problem.size
@@ -67,11 +81,13 @@ internal class ActiveSetQpSolver private constructor(
         return GaussianElimination.solve(matrix, gradient.map { -it } + List(rows.size) { Rational.ZERO }).particular
     }
 
+    /** Finds descent in a zero-curvature direction when KKT is singular. */
     private fun nullStep(gradient: List<Rational>): QpResult? {
         val direction = nullDirection(gradient) ?: return QpResult.Unknown
         return advance(direction, null)
     }
 
+    /** Finds a Hessian-kernel descent direction tangent to working rows. */
     private fun nullDirection(gradient: List<Rational>): List<Rational>? {
         val rows = working
         val n = problem.size
@@ -87,6 +103,7 @@ internal class ActiveSetQpSolver private constructor(
         return if (dot(gradient, direction) < Rational.ZERO) direction else direction.map { -it }
     }
 
+    /** Moves to the nearest blocker, or certifies an unbounded recession ray. */
     private fun advance(
         direction: List<Rational>,
         maximum: Rational?,
@@ -105,7 +122,7 @@ internal class ActiveSetQpSolver private constructor(
             }
         }
         val length =
-            alpha ?: return if (QuadraticCertificates.unbounded(program, x, direction)) {
+            alpha ?: return if (QuadraticCertificates.unbounded(program, x, direction, problem)) {
                 QpResult.Unbounded(x, direction)
             } else {
                 QpResult.Unknown
@@ -115,6 +132,7 @@ internal class ActiveSetQpSolver private constructor(
         return null
     }
 
+    /** Drops a negative multiplier or checks exact KKT optimality. */
     private fun stationary(multipliers: List<Rational>): QpResult? {
         val drop =
             active.indices
@@ -127,13 +145,14 @@ internal class ActiveSetQpSolver private constructor(
         val lambda = MutableList(problem.inequalities.size) { Rational.ZERO }
         active.forEachIndexed { i, row -> lambda[row] = multipliers[i] }
         val mu = multipliers.drop(active.size)
-        return if (QuadraticCertificates.optimal(program, x, lambda, mu)) {
+        return if (QuadraticCertificates.optimal(program, x, lambda, mu, problem)) {
             QpResult.Optimal(x, program.objective?.evaluate(x) ?: Rational.ZERO, QpResult.Certificate(lambda, mu))
         } else {
             QpResult.Unknown
         }
     }
 
+    /** Adds a blocking inequality only when it increases working-row rank. */
     private fun addIndependent(index: Int) {
         val rows = working
         val matrix =
@@ -149,19 +168,23 @@ internal class ActiveSetQpSolver private constructor(
         }
     }
 
+    /** Exact scalar product. */
     private fun dot(
         left: List<Rational>,
         right: List<Rational>,
     ): Rational = left.indices.fold(Rational.ZERO) { sum, i -> sum + left[i] * right[i] }
 
+    /** Exact continuous-relaxation entry point. */
     companion object {
         /** Rejects unsupported programs and returns unknown when [iterationBudget] iterations are exhausted. */
         fun solve(
             program: QuadraticProgram,
             iterationBudget: Int = 10_000,
+            problem: QuadraticProblem = QuadraticProblem(program),
+            stopped: () -> Boolean = { false },
         ): QpResult {
             require(iterationBudget >= 0) { "Iteration budget must be nonnegative" }
-            return ActiveSetQpSolver(program).solve(iterationBudget)
+            return ActiveSetQpSolver(program, problem, stopped).solve(iterationBudget)
         }
     }
 }

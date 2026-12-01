@@ -1,12 +1,13 @@
 package io.github.gciatto.ktconstraints.solve.kotlin.qp
 
 import io.github.gciatto.ktconstraints.model.ConstraintModel
+import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.spi.support.SupportReport
 
 /**
  * Which models the pure-Kotlin route optimizes with its exact quadratic programming solver: a quadratic objective over
- * linear relations on real variables only. Mixed-integer quadratic programs are not handled here.
+ * linear relations, including integer columns. Linearizable products retain their existing route.
  */
 internal object QuadraticPrograms {
     /** Rejection of strict inequalities, whose infimum may not be attained. */
@@ -19,7 +20,9 @@ internal object QuadraticPrograms {
     fun handles(model: ConstraintModel): Boolean {
         if (model.objective == null || !QuadraticProgram.report(model).isSupported) return false
         val program = QuadraticProgram.of(model)
-        return program.objective?.hessian?.isNotEmpty() == true && !program.hasIntegers
+        return program.objective?.hessian?.isNotEmpty() == true &&
+            !LinearProgram.report(model).isSupported &&
+            (program.objective?.real == true || program.isConvex)
     }
 
     /** Why the solver cannot optimize [model], which it [handles]. */
