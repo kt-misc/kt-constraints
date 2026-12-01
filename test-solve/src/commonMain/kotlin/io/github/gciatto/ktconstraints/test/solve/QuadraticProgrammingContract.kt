@@ -124,6 +124,41 @@ val QUADRATIC_CASES: List<LinearCase> =
             add(x eq z)
             minimize((x - r(12, 5)).square())
         },
+        LinearCase("miqp/coupled-continuous-column", SolveStatus.OPTIMAL, r(33, 100)) {
+            val x = realVar("x")
+            val y = realVar("y")
+            val z = realVar("z")
+            add(x eq intVar("ix", 0..3))
+            add(y eq intVar("iy", 0..3))
+            add((x + y + z) eq r(5, 2))
+            add(z ge 0)
+            minimize((x - r(6, 5)).square() + (y - r(6, 5)).square() + z.square())
+        },
+        LinearCase("miqp/integer-infeasible", SolveStatus.INFEASIBLE) {
+            val x = realVar("x")
+            add(x eq intVar("ix", 0..2))
+            add(x eq r(1, 2))
+            minimize(x.square())
+        },
+        LinearCase("miqp/concave-maximum", SolveStatus.OPTIMAL, r(121, 25)) {
+            val x = realVar("x")
+            add(x eq intVar("ix", 0..5))
+            maximize(-(x - r(12, 5)).square() + 5)
+        },
+        LinearCase("miqp/unbounded-kernel", SolveStatus.UNBOUNDED) {
+            val x = realVar("x")
+            val y = realVar("y")
+            add(x eq intVar("ix", 0..2))
+            add(x ge r(1, 2))
+            minimize(x.square() - y)
+        },
+        LinearCase("miqp/unbounded-relaxation-without-integer-point", SolveStatus.INFEASIBLE) {
+            val x = realVar("x")
+            val y = realVar("y")
+            add(x eq intVar("ix", 0..2))
+            add(x eq r(1, 2))
+            minimize(x.square() - y)
+        },
         LinearCase("nonconvex/saddle", SolveStatus.OPTIMAL, r(-1)) {
             val x = realVar("x")
             val y = realVar("y")

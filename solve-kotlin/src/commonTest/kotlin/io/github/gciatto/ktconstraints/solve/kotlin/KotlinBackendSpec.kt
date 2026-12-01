@@ -7,6 +7,7 @@ import io.github.gciatto.ktconstraints.core.integer.arithmetic.IntProduct
 import io.github.gciatto.ktconstraints.core.integer.relation.IntEquality
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.model.ConstraintScope
+import io.github.gciatto.ktconstraints.solve.SolverCapability
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
@@ -23,7 +24,11 @@ class KotlinBackendSpec :
     FunSpec({
         include(solverContract(realObjectives = true) { KotlinBackend().createSolver() })
         include(linearProgrammingContract { KotlinBackend().createSolver() })
-        include(quadraticProgrammingContract(mixedInteger = false) { KotlinBackend().createSolver() })
+        include(
+            quadraticProgrammingContract(mixedInteger = SolverCapability.CONVEX_MIQP in KotlinBackend().descriptor.capabilities) {
+                KotlinBackend().createSolver()
+            },
+        )
         include(differentialContract("kotlin") { KotlinBackend().createSolver() })
         include(incrementalContract { KotlinBackend().createSolver() })
         include(incrementalOptimizationContract { KotlinBackend().createSolver() })
