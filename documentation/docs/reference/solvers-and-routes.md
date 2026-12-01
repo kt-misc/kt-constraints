@@ -28,7 +28,7 @@ In this table, **base** means `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETI
 | `cbc/minizinc` | `MiniZincBackend(CBC)`, CBC CLI configuration | JVM | Base |
 | `gecode/minizinc-js-cli` | `MiniZincJsBackend.loadNode(...)`, installed Gecode CLI | Node | Base + `ENUMERATION` |
 | `chuffed/minizinc-wasm` | `MiniZincJsBackend.loadBrowser(...)`, Chuffed browser runtime | Browser | Base + `ENUMERATION` |
-| `kotlin/direct` | `KotlinBackend` (TypeScript: `loadKotlin()`), pure-Kotlin engine | Common code: JVM, JS, Native | Base + SMT + `ENUMERATION` + `CONVEX_QP` |
+| `kotlin/direct` | `KotlinBackend` (TypeScript: `loadKotlin()`), pure-Kotlin engine | Common code: JVM, JS, Native | Base + SMT + `ENUMERATION` + `CONVEX_QP` + `CONVEX_MIQP` |
 
 `ENUMERATION` denotes projected satisfaction enumeration: finite projected domains can be exhausted, while real-valued outputs may produce an endless stream of distinct rational witnesses. A route without it can still expose a stream containing a witness or improving optimization incumbents. Stream presence alone does not imply exhaustive enumeration.
 
@@ -61,7 +61,7 @@ These are adapter limits, often more conservative than an engine's advertised ra
 | Route | Integer subset | Other numeric support |
 |---|---|---|
 | All Z3 routes | Exact arbitrary-precision integer expressions over current finite variable domains; no fixed adapter magnitude bound | Exact rational linear reals, fixed-width bit-vectors |
-| `kotlin/direct` | Arbitrary-precision finite integer domains and circuits, subject to compiler/work limits | Exact rational linear feasibility, LP/MILP optimization and continuous convex QP; bit-vectors |
+| `kotlin/direct` | Arbitrary-precision finite integer domains and circuits, subject to compiler/work limits | Exact rational linear feasibility, LP/MILP optimization, continuous convex QP and exact convex MIQP by branch and bound over exact QP relaxations; bit-vectors |
 | `cp-sat/direct` | Checked magnitude at most `2^61` | Boolean/integer only |
 | `choco/direct`, `ChocoStore` | Checked magnitude at most `10^7` | Boolean/integer only |
 | `scip/or-tools`, `highs/or-tools` | Integer-only lowering: checked margin `10^6` for literals, coefficients, bounds and derived rows; affine products only | Real models use shared linear lowering with explicit numeric tolerance; no logic, globals, sparse integer domains or strict real inequalities |

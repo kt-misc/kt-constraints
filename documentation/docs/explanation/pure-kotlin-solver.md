@@ -1,6 +1,6 @@
 # The pure-Kotlin solver
 
-The `kotlin/direct` route implements constraint solving in portable Kotlin: a finite arithmetic compiler, a conflict-driven SAT engine, and an exact rational linear feasibility checker. It can solve satisfaction models, optimize integer and linear real expressions, enumerate projected solutions, and maintain incremental assertion sessions. It is published for every platform as `:solve-kotlin`, and the default automatic selection tries it first on JS and Native and after CP-SAT and Choco on the JVM, following the recorded benchmarks.
+The `kotlin/direct` route implements constraint solving in portable Kotlin: a finite arithmetic compiler, a conflict-driven SAT engine, and an exact rational linear feasibility checker. It can solve satisfaction models, optimize integer, linear real and convex quadratic objectives, enumerate projected solutions, and maintain incremental assertion sessions. It is published for every platform as `:solve-kotlin`, and the default automatic selection tries it first on JS and Native and after CP-SAT and Choco on the JVM, following the recorded benchmarks.
 
 Its design puts portability and sound answers before specialized solving strength. The same production sources live in `solve-kotlin/src/commonMain`, with no external solver executable, JNI library, C binding, or WebAssembly solver binary. “Dependency-free” here means **no external solver runtime**: the module still uses `:solve-spi`, the project's arbitrary-precision integer/rational infrastructure, and Kotlin coroutines. See the [module build file][module-build] and [public API reference](/kt-constraints/api/index.html).
 
@@ -18,7 +18,7 @@ Portable source and a delivered language facade are separate concerns. Kotlin/JV
 
 ## The supported mathematical fragment
 
-The finite part is arbitrary precision, not unbounded search. An integer variable has a finite `IntDomain`, potentially with holes and endpoints far outside machine range. Every encoded intermediate integer also has conservative finite mathematical bounds. Real variables can be unbounded, but their real-variable dependence must be linear.
+The finite part is arbitrary precision, not unbounded search. An integer variable has a finite `IntDomain`, potentially with holes and endpoints far outside machine range. Every encoded intermediate integer also has conservative finite mathematical bounds. Real variables can be unbounded; constraints must be linear, while optimization also accepts convex quadratic objectives.
 
 | Area | What this route represents |
 |---|---|
@@ -27,11 +27,11 @@ The finite part is arbitrary precision, not unbounded search. An integer variabl
 | Mixed integer/real expressions | Exact integer-to-real embedding, rational constants, real sums/differences/negation, scaling by a rational constant, and equality or strict/non-strict order |
 | Bit-vectors | Fixed-width addition, subtraction, multiplication, bitwise operations, negation, shifts, signed/unsigned comparisons and integer conversion |
 | Globals | `AllDifferent`, `Element`, `Table`, Boolean cardinalities, and the built-in decomposable graph, scheduling, packing and automaton constraints |
-| Objectives | One integer objective, including finite nonlinear products, or a real objective over a linear program |
+| Objectives | One integer objective, including finite nonlinear products, or a linear or convex quadratic objective over linear relations |
 
 Some familiar DSL operations are already compositions of these nodes. For example, `abs(x)` is `max(x, -x)`, and weighted soft-constraint minimization builds an integer objective. These do not require separate numerical algorithms.
 
-This is not a solver for unrestricted integer variables, general nonlinear real arithmetic, nonlinear real objectives, division/remainder, or general string, set and array theories. A product of two finite integer terms is supported; multiplication of two real variables is not. An integer product can nevertheless be embedded into a linear real expression: the product is first encoded discretely, then supplied to the real theory as Boolean-weighted data. The support report is the authoritative check for the actual expression nodes, rather than an inference from the names of capability flags.
+This is not a solver for unrestricted integer variables, general nonlinear real arithmetic beyond convex quadratic objectives, division/remainder, or general string, set and array theories. A product of two finite integer terms is supported; multiplication of two real variables is accepted only within a supported quadratic objective. An integer product can nevertheless be embedded into a linear real expression: the product is first encoded discretely, then supplied to the real theory as Boolean-weighted data. The support report is the authoritative check for the actual expression nodes, rather than an inference from the names of capability flags.
 
 Exactness has a practical limit: arbitrary-precision values can demand circuits wider than the configured maximum. That produces a resource-limit outcome, not a truncated value.
 
@@ -232,15 +232,16 @@ The route reads the model's structure ([`ModelFeatures`](backends/selection.md#2
 | Model | Technique | Why |
 |---|---|---|
 | A convex quadratic real objective over linear relations on reals only | Exact quadratic programming | Every answer is certified: KKT multipliers for an optimum, a Farkas vector for infeasibility, a ray along the Hessian's kernel for unboundedness |
+| A convex mixed-integer quadratic objective over linear relations | Exact branch and bound over exact QP relaxations | Node optima are KKT-checked; unboundedness additionally requires an integer-feasible point |
 | Any other real objective | Branch and bound over the exact simplex | The SAT engine does not optimize real objectives |
 | An integer objective over a **linear** model: a 0-1, linear integer or mixed-integer program | Branch and bound over the exact simplex | On the benchmark families it beat the SAT encoding everywhere: 3 ms against 57 ms on a 26-item 0-1 knapsack, 8 ms against 1 s on an integer program, and 5 ms against a 20 s timeout on knapsacks whose items can be taken 50 times |
-| Satisfaction and its enumeration; integer optimization with Boolean logic, globals or products | The SAT engine, with the exact simplex as its real theory | Branch and bound reports one optimum, not every solution, and does not take logic or globals |
+| Satisfaction and its enumeration; other integer optimization with Boolean logic, globals or products | The SAT engine, with the exact simplex as its real theory | Branch and bound reports one optimum, not every solution, and does not take logic or globals |
 
-A linear model whose translation to a linear program fails falls back to the SAT engine. Optimization completion results record the choice in the `technique` statistic: `quadratic-programming`, `branch-and-bound` or `sat`. Batch satisfaction may omit stream completion statistics. Quadratic programming rejects strict inequalities and non-convex objectives; mixed-integer quadratic objectives are rejected too, unless automatic solving can linearize them exactly (see [selection](backends/selection.md)).
+A linear model whose translation to a linear program fails falls back to the SAT engine. Optimization completion results record the choice in the `technique` statistic: `quadratic-programming`, `branch-and-bound` or `sat`. Batch satisfaction may omit stream completion statistics. Quadratic programming rejects strict inequalities and non-convex objectives; `kotlin/direct` optimizes convex MIQP exactly by branch and bound over exact QP relaxations. An uncertified node stops the search with `UNKNOWN` or `FEASIBLE`, never `OPTIMAL`. Linearizable products keep their existing route (see [selection](backends/selection.md)).
 
 ## Linear programs: the exact simplex
 
-A model with a real objective, or an integer objective over a linear model, goes to a different engine: [`Simplex`][simplex], an exact bounded-variable simplex over the model's [linear program](../how-to/linear-programs.md). Every column keeps its bounds, and each row gets a slack variable equal to its left-hand side, bounded by its right-hand side. Values are `a + b·δ` for a positive infinitesimal δ, ordered lexicographically: a strict row `Σ c·x < r` bounds its slack by `r − δ`, so strictness is exact rather than approximated by a small constant.
+A model with a linear real objective, or an integer objective over a linear model, goes to a different engine: [`Simplex`][simplex], an exact bounded-variable simplex over the model's [linear program](../how-to/linear-programs.md). Every column keeps its bounds, and each row gets a slack variable equal to its left-hand side, bounded by its right-hand side. Values are `a + b·δ` for a positive infinitesimal δ, ordered lexicographically: a strict row `Σ c·x < r` bounds its slack by `r − δ`, so strictness is exact rather than approximated by a small constant.
 
 1. **Feasibility.** The general simplex of Dutertre and de Moura, the procedure SMT solvers use, repeatedly takes the lowest-indexed basic variable outside its bounds and pivots it with the lowest-indexed nonbasic variable that can repair it. When none can, the bounds and rows are infeasible.
 2. **Optimization.** The primal simplex then moves the nonbasic variable with the largest reduced cost (Dantzig's rule), as far as its own bound (a bound flip, without pivoting) or the first basic variable to reach a bound (a pivot). When nothing limits the move, the objective is unbounded.
