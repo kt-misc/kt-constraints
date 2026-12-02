@@ -38,7 +38,9 @@ internal class KotlinQuadraticStream(
     descriptor: SolverDescriptor,
     onClosed: () -> Unit,
     /** Continuous-QP execution entry point. */
-    private val solver: (QuadraticProgram) -> QpResult = { VerifiedQpSolver.solve(it) },
+    private val solver: (QuadraticProgram, () -> Boolean) -> QpResult = { program, stopped ->
+        VerifiedQpSolver.solve(program, stopped = stopped)
+    },
     /** Optional node relaxation for deterministic evidence tests. */
     relaxation: Relaxation? = null,
 ) : ManagedSolutionStream(descriptor, onClosed) {
@@ -72,22 +74,29 @@ internal class KotlinQuadraticStream(
         }
         if (search != null) return mixedInteger(search)
         if (options.timeoutMillis == 0L) return finish(SolveStatus.UNKNOWN, TerminationReason.TIMEOUT)
-        // shortcut: the continuous stream does not pass its stop probe; wire it when continuous-QP cancellation is extended.
-        return when (val outcome = solver(program)) {
-            is QpResult.Optimal -> {
-                val solution = LinearSolution(program.linear, outcome.x)
-                if (!solution.isFeasible) throw BackendExecutionException("${descriptor.id} produced a solution violating the program")
-                val found = FloatingPointPrograms.found(model, solution).also { incumbent = it }
-                finish(SolveStatus.OPTIMAL, TerminationReason.COMPLETED)
-                found
-            }
-            is QpResult.Infeasible -> finish(SolveStatus.INFEASIBLE, TerminationReason.COMPLETED)
-            is QpResult.Unbounded -> finish(SolveStatus.UNBOUNDED, TerminationReason.COMPLETED)
-            QpResult.Unknown -> finish(SolveStatus.UNKNOWN, TerminationReason.COMPLETED)
-        }
+        return continuous()
     }
 
-    /** Cancels mixed-integer search cooperatively. */
+    /** Converts cooperative continuous interruption into an explicit terminal status. */
+    private fun continuous(): SolutionEvent =
+        try {
+            when (val outcome = solver(program, ::stopped)) {
+                is QpResult.Optimal -> {
+                    val solution = LinearSolution(program.linear, outcome.x)
+                    if (!solution.isFeasible) throw BackendExecutionException("${descriptor.id} produced a solution violating the program")
+                    val found = FloatingPointPrograms.found(model, solution).also { incumbent = it }
+                    finish(SolveStatus.OPTIMAL, TerminationReason.COMPLETED)
+                    found
+                }
+                is QpResult.Infeasible -> finish(SolveStatus.INFEASIBLE, TerminationReason.COMPLETED)
+                is QpResult.Unbounded -> finish(SolveStatus.UNBOUNDED, TerminationReason.COMPLETED)
+                QpResult.Unknown -> finish(SolveStatus.UNKNOWN, TerminationReason.COMPLETED)
+            }
+        } catch (_: SimplexStopped) {
+            finish(SolveStatus.UNKNOWN, interruptionReason())
+        }
+
+    /** Cancels continuous and mixed-integer search cooperatively. */
     override fun release() {
         released = true
     }
@@ -108,16 +117,19 @@ internal class KotlinQuadraticStream(
                 }
             }
         } catch (_: SimplexStopped) {
-            val reason =
-                when {
-                    released -> TerminationReason.CANCELLED
-                    stopped() -> TerminationReason.TIMEOUT
-                    else -> TerminationReason.RESOURCE_LIMIT
-                }
+            val reason = interruptionReason()
             val found = search.incumbent?.let { emit(it.values) }
             val complete =
                 finish(if (found == null) SolveStatus.UNKNOWN else SolveStatus.FEASIBLE, reason, search.bestBound()?.real?.times(sign))
             found ?: complete
+        }
+
+    /** Shared interpretation of a cooperative stop without mathematical evidence. */
+    private fun interruptionReason(): TerminationReason =
+        when {
+            released -> TerminationReason.CANCELLED
+            stopped() -> TerminationReason.TIMEOUT
+            else -> TerminationReason.RESOURCE_LIMIT
         }
 
     /** Validates every source column, including integer columns, before projection. */
