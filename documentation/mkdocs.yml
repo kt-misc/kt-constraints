@@ -69,6 +69,7 @@ nav:
           - CP-SAT: explanation/backends/cp-sat.md
           - Choco: explanation/backends/choco.md
           - HiGHS C API and Wasm: explanation/backends/highs.md
+          - ojAlgo: explanation/backends/ojalgo.md
           - OR-Tools MIP: explanation/backends/or-tools-mip.md
           - MiniZinc: explanation/backends/minizinc.md
           - Pure Kotlin: explanation/backends/kotlin.md

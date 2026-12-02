@@ -17,6 +17,7 @@ The [route reference](../../reference/solvers-and-routes.md) is the canonical ta
 | [Choco direct](choco.md) | Finite-domain models; separate store for domain propagation | JVM |
 | [SCIP / HiGHS through OR-Tools](or-tools-mip.md) | Bounded affine integer optimization; LP/MILP with tolerance consent | JVM |
 | [HiGHS C API / Wasm](highs.md) | LP/MILP with tolerance consent | Native, JS |
+| [ojAlgo direct](ojalgo.md) | LP/MILP and convex QP/MIQP with tolerance consent | JVM |
 | [MiniZinc CLI configurations](minizinc.md) | Global constraints with engine-specific flattening | JVM; Gecode on Node |
 | [MiniZinc Chuffed Wasm](minizinc.md) | Bounded integer models in a browser worker | Browser |
 | [Pure Kotlin](kotlin.md) | Portable solving without an external runtime | JVM, JS (Node and browsers), Native |

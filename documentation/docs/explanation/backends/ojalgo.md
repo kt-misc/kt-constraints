@@ -1,0 +1,32 @@
+# ojAlgo on the JVM
+
+`:solve-ojalgo` (artifact `kt-constraints-solve-ojalgo`) provides `OjAlgoBackend()` and the descriptor
+`OjAlgoRoutes.DIRECT`, with route ID `ojalgo/direct`. It uses ojAlgo 57.7.0's `ExpressionsBasedModel`, a pure
+JVM library without a native solver installation. There are no JS or Native targets.
+
+## Models and evidence
+
+The route solves LP, MILP, continuous convex QP and convex MIQP, minimizing or maximizing over affine
+constraints. It preserves integer columns, bounds, equalities and non-strict inequalities. Nonconvex
+quadratic objectives, strict real inequalities, globals, reification and sparse integer domains are rejected
+by support checks. It offers batch solving and streams with at most one incumbent, without enumeration,
+incremental sessions or stores.
+
+Models using reals require explicit `SolveOptions.numericTolerance`, as on the direct HiGHS routes.
+Returned integer values are checked for integrality, and the complete assignment is checked exactly against
+the lowered bounds and rows within the caller's tolerance before projection. The original objective is
+evaluated exactly on that assignment. Integer-only models must satisfy their decoded rows exactly.
+
+Optimality, infeasibility and unboundedness rely on ojAlgo's numerical evidence, without rational proof
+certificates. Only `OPTIMAL` and `DISTINCT` engine states establish optimality; a satisfaction model returns
+`FEASIBLE`. Other states retain a checked incumbent as `FEASIBLE`, or return `UNKNOWN` without one.
+
+## Limits and automatic selection
+
+`SolveOptions.timeoutMillis` sets both ojAlgo time limits in milliseconds. A zero budget returns
+`UNKNOWN` with `TIMEOUT` before execution. Cancellation interrupts the solve thread and ojAlgo's
+branch-and-bound worker futures; the worker owns and disposes its model.
+
+The JVM default bundle appends ojAlgo after the existing floating-point routes and before MiniZinc.
+This position is provisional pending route benchmarks; no preceding route changes position.
+See [solvers and routes](../../reference/solvers-and-routes.md) and [automatic selection](selection.md).

@@ -21,6 +21,7 @@ In this table, **base** means `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETI
 | `highs/or-tools` | `OrToolsMipBackend.highs(limitMillis)`, OR-Tools MPSolver | JVM | Base + floating-point reals (`REAL_ARITHMETIC`, `FLOATING_POINT_REALS`) |
 | `highs/native` | `HighsNativeBackend(libraryPath)`, HiGHS C API loaded at run time | Native | `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC`, `FLOATING_POINT_REALS`, `CONVEX_QP` |
 | `highs/wasm` | `HighsJsBackend.load()`, `highs` npm module | JS | Same as `highs/native` |
+| `ojalgo/direct` | `OjAlgoBackend()`, ojAlgo `ExpressionsBasedModel` | JVM | `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC`, `FLOATING_POINT_REALS`, `CONVEX_QP`, `CONVEX_MIQP` |
 | `gecode/minizinc` | `MiniZincBackend(GECODE)`, Gecode CLI configuration | JVM | Base + `ENUMERATION` |
 | `chuffed/minizinc` | `MiniZincBackend(CHUFFED)`, Chuffed CLI configuration | JVM | Base + `ENUMERATION` |
 | `cp-sat/minizinc` | `MiniZincBackend(CP_SAT)`, CP-SAT CLI configuration | JVM | Base + `ENUMERATION` |
@@ -52,6 +53,9 @@ All backend classes implement `availability`, `support`, `createSolver`, `isAvai
 
 `HighsNativeBackend` and `HighsJsBackend.load()` expose the direct [HiGHS C API and Wasm routes](../explanation/backends/highs.md); `HighsRoutes.NATIVE` and `WASM` provide descriptors without loading a runtime.
 
+`OjAlgoBackend()` exposes the JVM-only [ojAlgo route](../explanation/backends/ojalgo.md);
+`OjAlgoRoutes.DIRECT` provides its descriptor, also as a Java static field.
+
 The route settings are listed in [Configuration](configuration.md). A descriptor constant is metadata, not a runtime availability probe.
 
 ## Checked numeric subsets
@@ -66,6 +70,7 @@ These are adapter limits, often more conservative than an engine's advertised ra
 | `choco/direct`, `ChocoStore` | Checked magnitude at most `10^7` | Boolean/integer only |
 | `scip/or-tools`, `highs/or-tools` | Integer-only lowering: checked margin `10^6` for literals, coefficients, bounds and derived rows; affine products only | Real models use shared linear lowering with explicit numeric tolerance; no logic, globals, sparse integer domains or strict real inequalities |
 | `highs/native`, `highs/wasm` | Contiguous finite integer domains and affine rows; integer-only decoded rows must hold exactly | LP/MILP and continuous convex QP with explicit numeric tolerance for reals; no strict real inequalities, logic or globals |
+| `ojalgo/direct` | Contiguous finite integer domains and affine rows; integer-only decoded rows must hold exactly | LP/MILP and convex QP/MIQP; reals require explicit numeric tolerance; strict real inequalities and nonconvex QP are rejected |
 | `gecode/minizinc`, `gecode/minizinc-js-cli` | Symmetric maximum absolute integer `2,147,483,646` | Boolean/integer only |
 | `chuffed/minizinc`, `chuffed/minizinc-wasm` | Symmetric maximum absolute integer `499,999,999`; ±500,000,000 are reserved sentinels | Boolean/integer only |
 | `cp-sat/minizinc` | Symmetric maximum absolute integer `2,147,483,646` | Boolean/integer only |
@@ -89,13 +94,14 @@ MiniZinc's configurations are selected explicitly; there is no substitution of t
 | `HIGHS` | `org.minizinc.mip.highs` |
 | `CBC` | `org.minizinc.mip.coin-bc` |
 
-Default registries list routes fastest first, according to the recorded benchmarks. JVM: CP-SAT, Choco, `kotlin/direct`, Z3, SCIP and HiGHS (60,000 ms backend limit), then all five MiniZinc routes when `MINIZINC_EXECUTABLE` is set. JS: `kotlin/direct`, HiGHS Wasm, Node Gecode when that variable is set, then Z3 Wasm; a module that cannot start is left out instead of failing the load. Native: `kotlin/direct`, HiGHS Native, Z3 Native, then the five MiniZinc routes when `MINIZINC_EXECUTABLE` is set. `AutoBackend.load()` keeps that order by default (`RankingPolicy.REGISTRATION_ORDER`): each model goes to the first route that has its capabilities, is available and supports it.
+Default registries list routes fastest first, according to the recorded benchmarks. JVM: CP-SAT, Choco, `kotlin/direct`, Z3, SCIP and HiGHS (60,000 ms backend limit), followed provisionally by ojAlgo, then all five MiniZinc routes when `MINIZINC_EXECUTABLE` is set. JS: `kotlin/direct`, HiGHS Wasm, Node Gecode when that variable is set, then Z3 Wasm; a module that cannot start is left out instead of failing the load. Native: `kotlin/direct`, HiGHS Native, Z3 Native, then the five MiniZinc routes when `MINIZINC_EXECUTABLE` is set. `AutoBackend.load()` keeps that order by default (`RankingPolicy.REGISTRATION_ORDER`): each model goes to the first route that has its capabilities, is available and supports it.
 
 The [quadratic measurements of 2026-12-02](benchmarks.md#quadratic-programs) leave these fixed orders unchanged.
 Kotlin is the first eligible exact QP/MIQP route on each platform. HiGHS Wasm is faster on the measured continuous
 QPs with tolerance consent, but promoting it would also change selection for earlier integer families where Kotlin
 was faster. Native HiGHS was not measured because its library was unavailable; there is no evidence for a promotion
-there. The JVM's other bundled routes do not declare the required quadratic optimization capability.
+there. ojAlgo supplies another JVM convex QP/MIQP route with tolerance consent. It is appended after the existing direct
+routes pending benchmarks; their relative order is unchanged.
 
 All Z3 routes translate real products for satisfaction and direct optimization calls. The pinned JVM and Native
 Z3 4.14 optimizer returns `UNKNOWN` even on simple convex squares, while Wasm 5.3.3 solves some quadratic

@@ -15,6 +15,7 @@ All modules below are included by `settings.gradle.kts`. Publication eligibility
 | `:solve-choco` | Choco batch solver and propagating ChocoStore | JVM | Yes | `io.github.gciatto:kt-constraints-solve-choco` |
 | `:solve-cpsat` | Direct OR-Tools CP-SAT adapter | JVM | Yes | `io.github.gciatto:kt-constraints-solve-cpsat` |
 | `:solve-mip` | MIP lowering; SCIP and HiGHS through OR-Tools | Portable IR; JVM execution | Yes | `io.github.gciatto:kt-constraints-solve-mip` |
+| `:solve-ojalgo` | ojAlgo floating-point LP/MILP and convex QP/MIQP adapter | JVM only | Yes | `io.github.gciatto:kt-constraints-solve-ojalgo` |
 | `:solve-linear` | Exact linear programs of models, exact checking of floating-point answers | Portable | Yes | `io.github.gciatto:kt-constraints-solve-linear` |
 | `:solve-minizinc` | MiniZinc compiler/decoder and runtime adapters | Portable IR; JVM, JS and Linux/macOS Native execution | Yes | `io.github.gciatto:kt-constraints-solve-minizinc` |
 | `:solve-auto` | `AutoBackend`: automatic selection over the default routes, fallback/race strategies | Portable | Yes | `io.github.gciatto:kt-constraints-solve-auto` |
@@ -29,7 +30,7 @@ All modules below are included by `settings.gradle.kts`. Publication eligibility
 | `:test-solve` | Solver, session, store and differential contracts; benchmark catalogue | Portable | No | — |
 | `:documentation` | Site and aggregated API documentation | Build tasks | No | — |
 
-Multiplatform Maven publications also have platform variants, for example `io.github.gciatto:kt-constraints-core-jvm`. Kotlin Multiplatform resolves these from the unsuffixed coordinate. JVM-only modules use the unsuffixed artifact name.
+Multiplatform Maven publications also have platform variants, for example `io.github.gciatto:kt-constraints-core-jvm`. Kotlin Multiplatform resolves these from the unsuffixed coordinate. Modules using the Kotlin/JVM plugin use the unsuffixed artifact name. `:solve-ojalgo` uses the multiplatform layout with only a JVM target: its unsuffixed coordinate supplies metadata, and `kt-constraints-solve-ojalgo-jvm` supplies the JVM JAR, as with `:solve-mip`.
 
 The npm facade is published to GitHub Packages as `@kt-misc/kt-constraints-interop-js`. The optional npmjs publication uses `kt-constraints-interop-js`. No other module has a separately published npm facade.
 
