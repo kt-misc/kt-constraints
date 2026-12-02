@@ -2,8 +2,6 @@ package io.github.gciatto.ktconstraints.solve.kotlin.qp
 
 import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.DeltaRational
-import io.github.gciatto.ktconstraints.solve.kotlin.math.GaussianElimination
-import io.github.gciatto.ktconstraints.solve.kotlin.math.RationalMatrix
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
 import io.github.gciatto.ktconstraints.solve.linear.LinearRow
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
@@ -35,23 +33,7 @@ internal object ReferenceQpSolver {
     ): QpResult.Optimal? {
         val working = active.map { problem.inequalities[it] } + problem.equalities
         val n = problem.size
-        val size = n + working.size
-        val matrix =
-            RationalMatrix.of(
-                size,
-                size,
-                (0 until size).flatMap { i ->
-                    List(size) { j ->
-                        when {
-                            i < n && j < n -> problem.q(i, j)
-                            i < n -> working[j - n].terms[i] ?: Rational.ZERO
-                            j < n -> working[i - n].terms[j] ?: Rational.ZERO
-                            else -> Rational.ZERO
-                        }
-                    }
-                },
-            )
-        val solution = GaussianElimination.solve(matrix, problem.costs.map { -it } + working.map { it.rhs }).particular ?: return null
+        val solution = QuadraticKkt.solve(problem, working, problem.costs.map { -it }, working.map { it.rhs }) ?: return null
         val lambda = MutableList(problem.inequalities.size) { Rational.ZERO }
         active.forEachIndexed { i, row -> lambda[row] = solution[n + i] }
         return QpResult.Optimal(
