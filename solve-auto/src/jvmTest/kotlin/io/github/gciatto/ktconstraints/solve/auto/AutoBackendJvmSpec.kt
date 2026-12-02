@@ -27,6 +27,11 @@ class AutoBackendJvmSpec :
         val globals = ConstraintModel.of { add(AllDifferent(List(3) { intVar("x$it", 0..2) })) }
         val reals = ConstraintModel.of { add(RealLessThan(RealLiteral(Rational.of(1, 2)), realVar("r"))) }
 
+        test("defaults/ojalgo-follows-the-existing-direct-routes") {
+            DefaultBackends.load().take(7).map { it.descriptor.id } shouldBe
+                listOf("cp-sat/direct", "choco/direct", "kotlin/direct", "z3/direct", "scip/or-tools", "highs/or-tools", "ojalgo/direct")
+        }
+
         test("defaults/jvm-feature-policy-ranks-routes-by-model-features") {
             AutoBackend.load().use { loaded ->
                 loaded.registry
