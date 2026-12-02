@@ -37,6 +37,8 @@ internal class KotlinQuadraticStream(
     private val options: SolveOptions,
     descriptor: SolverDescriptor,
     onClosed: () -> Unit,
+    /** Exact lowered objective and feasible region, shared with the support check. */
+    private val program: QuadraticProgram,
     /** Continuous-QP execution entry point. */
     private val solver: (QuadraticProgram, () -> Boolean) -> QpResult = { program, stopped ->
         VerifiedQpSolver.solve(program, stopped = stopped)
@@ -46,9 +48,6 @@ internal class KotlinQuadraticStream(
     /** Isolated mixed-integer search workers. */
     private val workers: Int = 1,
 ) : ManagedSolutionStream(descriptor, onClosed) {
-    /** Exact lowered objective and feasible region. */
-    private val program = QuadraticProgram.of(model)
-
     /** Original objective direction, converted from maximization scores. */
     private val sign = if (program.objective?.maximize == true) Rational.ONE else Rational.of(-1)
 

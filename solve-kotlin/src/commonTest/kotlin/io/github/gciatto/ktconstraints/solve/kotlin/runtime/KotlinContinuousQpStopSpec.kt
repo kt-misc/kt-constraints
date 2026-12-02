@@ -25,13 +25,20 @@ class KotlinContinuousQpStopSpec :
                     minimize((x - 3).square())
                 }
             var invoked = false
-            KotlinQuadraticStream(model, SolveOptions(timeoutMillis = 20), KotlinBackend().descriptor, {}, solver = { _, stopped ->
-                invoked = true
-                while (!stopped()) {
-                    // Exercise the real stream deadline from inside a running continuous solve.
-                }
-                throw SimplexStopped()
-            }).use { stream ->
+            KotlinQuadraticStream(
+                model,
+                SolveOptions(timeoutMillis = 20),
+                KotlinBackend().descriptor,
+                {},
+                QuadraticProgram.of(model),
+                solver = { _, stopped ->
+                    invoked = true
+                    while (!stopped()) {
+                        // Exercise the real stream deadline from inside a running continuous solve.
+                    }
+                    throw SimplexStopped()
+                },
+            ).use { stream ->
                 val result = stream.next().shouldBeInstanceOf<SolveCompleted>().result
                 invoked shouldBe true
                 result.status shouldBe SolveStatus.UNKNOWN
@@ -49,11 +56,18 @@ class KotlinContinuousQpStopSpec :
                 }
             lateinit var stream: KotlinQuadraticStream
             stream =
-                KotlinQuadraticStream(model, SolveOptions.DEFAULT, KotlinBackend().descriptor, {}, solver = { _, stopped ->
-                    stream.cancel()
-                    stopped() shouldBe true
-                    throw SimplexStopped()
-                })
+                KotlinQuadraticStream(
+                    model,
+                    SolveOptions.DEFAULT,
+                    KotlinBackend().descriptor,
+                    {},
+                    QuadraticProgram.of(model),
+                    solver = { _, stopped ->
+                        stream.cancel()
+                        stopped() shouldBe true
+                        throw SimplexStopped()
+                    },
+                )
             stream.use {
                 val result = it.next().shouldBeInstanceOf<SolveCompleted>().result
                 result.status shouldBe SolveStatus.UNKNOWN

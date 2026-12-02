@@ -41,7 +41,14 @@ class KotlinQuadraticStreamSpec :
                             return delegate.solve(score, bounds, feasibility)
                         }
                     }
-                KotlinQuadraticStream(model, SolveOptions.DEFAULT, KotlinBackend().descriptor, {}, relaxation = relaxation).use { stream ->
+                KotlinQuadraticStream(
+                    model,
+                    SolveOptions.DEFAULT,
+                    KotlinBackend().descriptor,
+                    {},
+                    QuadraticProgram.of(model),
+                    relaxation = relaxation,
+                ).use { stream ->
                     if (withIncumbent) {
                         stream.next().shouldBeInstanceOf<SolutionFound>().realObjectiveValue shouldBe Rational.of(4, 25)
                     }

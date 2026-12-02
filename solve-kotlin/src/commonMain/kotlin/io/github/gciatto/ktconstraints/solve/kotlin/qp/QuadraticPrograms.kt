@@ -1,8 +1,8 @@
 package io.github.gciatto.ktconstraints.solve.kotlin.qp
 
 import io.github.gciatto.ktconstraints.model.ConstraintModel
-import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
+import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.solve.spi.support.SupportReport
 
 /**
@@ -16,18 +16,22 @@ internal object QuadraticPrograms {
     /** Rejection of an objective whose optimization is not a convex problem. */
     const val NONCONVEX: String = "Non-convex quadratic objective"
 
-    /** Whether [model] goes to the quadratic programming solver. */
-    fun handles(model: ConstraintModel): Boolean {
-        if (model.objective == null || !QuadraticProgram.report(model).isSupported) return false
-        val program = QuadraticProgram.of(model)
-        return program.objective?.hessian?.isNotEmpty() == true &&
-            !LinearProgram.report(model).isSupported &&
-            (program.objective?.real == true || program.isConvex)
+    /** Translates once when [model] goes to the quadratic programming solver; otherwise retains its existing route. */
+    fun translate(model: ConstraintModel): QuadraticProgram? {
+        if (model.objective == null) return null
+        val program =
+            try {
+                QuadraticProgram.of(model)
+            } catch (_: UnsupportedModelException) {
+                return null
+            }
+        return program.takeIf {
+            it.objective?.hessian?.isNotEmpty() == true &&
+                (it.objective?.real == true || it.isConvex)
+        }
     }
 
-    /** Why the solver cannot optimize [model], which it [handles]. */
-    fun report(model: ConstraintModel): SupportReport {
-        val program = QuadraticProgram.of(model)
-        return SupportReport(listOfNotNull(STRICT.takeIf { program.hasStrictRows }, NONCONVEX.takeUnless { program.isConvex }))
-    }
+    /** Why the solver cannot optimize the translated [program]. */
+    fun report(program: QuadraticProgram): SupportReport =
+        SupportReport(listOfNotNull(STRICT.takeIf { program.hasStrictRows }, NONCONVEX.takeUnless { program.isConvex }))
 }

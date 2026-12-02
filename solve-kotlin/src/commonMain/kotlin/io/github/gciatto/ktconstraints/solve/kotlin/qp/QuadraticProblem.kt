@@ -4,7 +4,6 @@ import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
 import io.github.gciatto.ktconstraints.solve.linear.LinearRow
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
-import io.github.gciatto.ktconstraints.solve.spi.algebra.Convexity
 
 /** Canonical minimization data; inequalities are rows followed by each column's lower and upper bound. */
 internal class QuadraticProblem(
@@ -47,7 +46,7 @@ internal class QuadraticProblem(
     val supported = (relaxIntegers || !program.hasIntegers) && !program.hasStrictRows
 
     /** Whether the minimization Hessian is positive semidefinite. */
-    val convex = Convexity.of(hessian, size) in setOf(Convexity.LINEAR, Convexity.CONVEX, Convexity.STRICTLY_CONVEX)
+    val convex = program.isConvex
 
     /** Symmetric Hessian entry, zero when absent. */
     fun q(
