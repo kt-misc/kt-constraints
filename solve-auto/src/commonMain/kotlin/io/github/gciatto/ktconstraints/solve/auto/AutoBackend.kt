@@ -85,19 +85,19 @@ class AutoBackend(
             )
 
         /**
-         * Loads the routes bundled for the current platform, fastest first according to the recorded benchmarks: on
-         * the JVM CP-SAT, Choco, pure Kotlin, Z3, SCIP and HiGHS; on JS pure Kotlin and Z3 Wasm, with MiniZinc's Node CLI between them; on Native pure
-         * Kotlin and Z3 through its C API; MiniZinc's routes need `MINIZINC_EXECUTABLE`, and come last
-         * on the JVM and Native. The default [policy] keeps that order: each model goes to the first route that has its capabilities,
-         * is available and supports it. Pass [RankingPolicy.DEFAULT] to rank routes by model features instead. Close
-         * the result to release loaded runtimes.
+         * Loads the bundled platform routes and ranks eligible candidates by the recorded per-class benchmark
+         * orders in benchmarks.md. Registration order breaks ties and covers unmeasured classes; unlisted routes
+         * follow measured ones and remain available for fallback. Node measurements do not affect browsers.
+         * Floating-point real routes still require explicit numeric tolerance; exact real models can reach Kotlin
+         * without it. Pass [RankingPolicy.REGISTRATION_ORDER] for registration order alone, or
+         * [RankingPolicy.DEFAULT] for general feature heuristics. Close the result to release loaded runtimes.
          */
         suspend fun load(
             strategy: AutoStrategy,
-            policy: RankingPolicy = RankingPolicy.REGISTRATION_ORDER,
+            policy: RankingPolicy = BenchmarkRanking.policy,
         ): AutoBackend = AutoBackend(DefaultBackends.load(), strategy, policy)
 
-        /** Loads the bundled routes with the [AutoStrategy.Fallback] strategy, in their platform performance order. */
+        /** Loads the bundled routes with [AutoStrategy.Fallback] and recorded per-class preferences. */
         override suspend fun load(): AutoBackend = load(AutoStrategy.Fallback)
     }
 }
