@@ -52,13 +52,13 @@ class BranchAndBoundSpec :
                 }
             counters shouldBe
                 listOf(
-                    mapOf("nodes" to "10", "pivots" to "14", "cuts" to "0"),
-                    mapOf("nodes" to "0", "pivots" to "0", "cuts" to "0"),
-                    mapOf("nodes" to "33", "pivots" to "55", "cuts" to "0"),
-                    mapOf("nodes" to "1", "pivots" to "20", "cuts" to "0"),
-                    mapOf("nodes" to "15", "pivots" to "16", "cuts" to "0"),
-                    mapOf("nodes" to "1", "pivots" to "6", "cuts" to "0"),
-                    mapOf("nodes" to "13", "pivots" to "29", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "10", "pivots" to "14", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "0", "pivots" to "0", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "33", "pivots" to "55", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "1", "pivots" to "20", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "15", "pivots" to "16", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "1", "pivots" to "6", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "13", "pivots" to "29", "cuts" to "0"),
                 )
         }
 

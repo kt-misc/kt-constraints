@@ -14,6 +14,6 @@ public final class KotlinJavaUsage {
 
     /** Supplies explicit resource bounds without any native solver runtime. */
     public static KotlinBackend configured() {
-        return new KotlinBackend(new KotlinConfiguration(4096, 100_000, 400_000, null));
+        return new KotlinBackend(new KotlinConfiguration(4096, 100_000, 400_000, null, 2));
     }
 }
