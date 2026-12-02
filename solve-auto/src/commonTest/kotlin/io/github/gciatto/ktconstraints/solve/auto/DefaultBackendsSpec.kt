@@ -10,6 +10,7 @@ import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
+import io.github.gciatto.ktconstraints.test.solve.benchmark.QuadraticCatalogue
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -64,6 +65,14 @@ class DefaultBackendsSpec :
             val result = AutoBackend.load().use { auto -> auto.withSolver { it.solve(model) } }
             result.status shouldBe SolveStatus.OPTIMAL
             result.realObjectiveValue shouldBe Rational.of(1, 2)
+            result.descriptor.id shouldBe "kotlin/direct"
+        }
+
+        test("defaults/coupled-MIQP-is-solved-exactly-without-a-tolerance") {
+            val instance = QuadraticCatalogue.integerLots(3, 1)
+            val result = AutoBackend.load().use { auto -> auto.withSolver { it.solve(instance.model) } }
+            result.status shouldBe SolveStatus.OPTIMAL
+            result.realObjectiveValue shouldBe instance.expectedRealObjective
             result.descriptor.id shouldBe "kotlin/direct"
         }
 
