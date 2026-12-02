@@ -217,6 +217,7 @@ internal class JavaZ3Port(
 
     override fun intValue(term: Expr<*>): BigInteger = BigInteger.of((checkNotNull(model).eval(term, true) as IntNum).toString())
 
+    /** AlgebraicNum has no exact Rational representation; the shared decoder turns its rejection into UNKNOWN. */
     override fun realValue(term: Expr<*>): Rational =
         exactRational(
             checkNotNull(model).eval(term, true).let {

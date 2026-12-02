@@ -38,6 +38,7 @@ import io.github.gciatto.ktconstraints.core.real.RealLiteral
 import io.github.gciatto.ktconstraints.core.real.RealVar
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealDifference
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealNegation
+import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealScale
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealSum
 import io.github.gciatto.ktconstraints.core.real.relation.RealEquality
@@ -66,7 +67,7 @@ internal object Z3Support {
                     is BoolVar, is IntVar, is BoolLiteral, is IntLiteral, is IntSum, is IntDifference, is IntProduct,
                     is IntNegation, is IntEquality, is IntLessThan, is IntLessOrEqual, is BoolAnd, is BoolOr,
                     is BoolNot, is BoolImplies, is BoolEquality, is LinearSum, is RealVar, is RealLiteral, is RealSum,
-                    is RealDifference, is RealNegation, is RealScale, is IntToReal, is RealEquality, is RealLessThan,
+                    is RealDifference, is RealNegation, is RealScale, is RealProduct, is IntToReal, is RealEquality, is RealLessThan,
                     is RealLessOrEqual, is BitVecVar, is BitVecLiteral, is BitVecBinary, is BitVecNot, is BitVecNegation,
                     is BitVecComparison, is BitVecToInt,
                     -> Unit
@@ -76,6 +77,10 @@ internal object Z3Support {
         }
         return SupportReport(unsupported, decompositions)
     }
+
+    /** Products can make both feasibility and optimization incomplete, including mixed integer/real models. */
+    fun hasRealProduct(roots: List<Expr>): Boolean =
+        roots.any { root -> root.fold { node, children: List<Boolean> -> node is RealProduct || children.any { it } } }
 
     private fun roots(model: ConstraintModel): List<Expr> =
         model.variables + model.constraints +

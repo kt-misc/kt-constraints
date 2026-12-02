@@ -18,6 +18,7 @@ import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelExcep
 import io.github.gciatto.ktconstraints.solve.spi.managed.CheckpointStack
 import io.github.gciatto.ktconstraints.solve.z3.port.Z3Owner
 import io.github.gciatto.ktconstraints.solve.z3.port.Z3Port
+import io.github.gciatto.ktconstraints.solve.z3.translation.Z3NonRationalValue
 import io.github.gciatto.ktconstraints.solve.z3.translation.Z3Support
 import io.github.gciatto.ktconstraints.solve.z3.translation.Z3Translation
 import kotlinx.coroutines.withTimeoutOrNull
@@ -146,6 +147,8 @@ internal class Z3Session<T>(
                         optimizer.run(port)
                     } catch (inconclusive: Z3SessionOptimizer.Unconfirmed) {
                         optimizer.unconfirmed(inconclusive.reason)
+                    } catch (value: Z3NonRationalValue) {
+                        optimizer.unconfirmed(requireNotNull(value.message))
                     }
                 }
             }
@@ -196,6 +199,8 @@ internal class Z3Session<T>(
                 }
                 CheckStatus.UNKNOWN -> unknown(outcome.reason, timeoutMillis, started)
             }
+        } catch (value: Z3NonRationalValue) {
+            return unknown(requireNotNull(value.message), timeoutMillis, started)
         } finally {
             if (!owner.isClosed) port.pop(1)
         }

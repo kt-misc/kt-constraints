@@ -53,6 +53,7 @@ typedef void Z3_error_handler(Z3_context c, Z3_error_code e);
     F(Z3_ast, Z3_mk_bvnot, (Z3_context c, Z3_ast a), (c, a)) \
     F(Z3_ast, Z3_mk_bvneg, (Z3_context c, Z3_ast a), (c, a)) \
     F(Z3_ast, Z3_mk_bv2int, (Z3_context c, Z3_ast a, bool s), (c, a, s)) \
+    F(bool, Z3_is_algebraic_number, (Z3_context c, Z3_ast a), (c, a)) \
     F(bool, Z3_is_numeral_ast, (Z3_context c, Z3_ast a), (c, a)) \
     F(Z3_ast, Z3_mk_const, (Z3_context c, Z3_symbol s, Z3_sort t), (c, s, t)) \
     F(Z3_ast, Z3_mk_true, (Z3_context c), (c)) \

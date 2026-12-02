@@ -193,7 +193,7 @@ internal class JsZ3Port(
             "sat" -> {
                 model = optimizer.model()
                 val vector: dynamic = if (maximize) optimizer.getUpperAsVector(index) else optimizer.getLowerAsVector(index)
-                val (infinity, value, epsilon) = List(OPTIMUM_PARTS) { exactRational(vector.get(it).asString().unsafeCast<String>()) }
+                val (infinity, value, epsilon) = List(OPTIMUM_PARTS) { rational(vector.get(it)) }
                 Z3Optimum(Z3Outcome(CheckStatus.SATISFIABLE), infinity, value, epsilon)
             }
             "unsat" -> Z3Optimum(Z3Outcome(CheckStatus.UNSATISFIABLE))
@@ -212,10 +212,17 @@ internal class JsZ3Port(
                 .unsafeCast<String>(),
         )
 
-    override fun realValue(term: Any): Rational {
-        val value: dynamic = checkNotNull(model).eval(term, true)
-        return exactRational(if (context.isRealVal(value).unsafeCast<Boolean>()) value.asString().unsafeCast<String>() else null)
-    }
+    override fun realValue(term: Any): Rational = rational(checkNotNull(model).eval(term, true))
+
+    /** Algebraic root objects are expressions, not rational numerals; never ask them for a decimal approximation. */
+    private fun rational(value: dynamic): Rational =
+        exactRational(
+            if (context.isRealVal(value).unsafeCast<Boolean>() || context.isIntVal(value).unsafeCast<Boolean>()) {
+                value.asString().unsafeCast<String>()
+            } else {
+                null
+            },
+        )
 
     override fun bitVecValue(term: Any): BigInteger =
         BigInteger.of(

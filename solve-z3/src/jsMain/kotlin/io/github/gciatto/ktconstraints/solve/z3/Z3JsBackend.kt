@@ -68,6 +68,7 @@ class Z3JsBackend private constructor(
                     SolverCapability.BACKTRACKING,
                     SolverCapability.ASSUMPTIONS,
                     SolverCapability.UNSAT_CORES,
+                    // Wasm 5.3.3 solves some QPs exactly, but the shared concave QP is unknown; no QP/MIQP contract.
                     SolverCapability.REAL_ARITHMETIC,
                     SolverCapability.BITVECTORS,
                 ),

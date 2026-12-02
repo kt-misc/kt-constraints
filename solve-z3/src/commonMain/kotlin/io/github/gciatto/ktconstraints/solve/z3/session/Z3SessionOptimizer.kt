@@ -18,6 +18,7 @@ import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.result.TerminationReason
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
 import io.github.gciatto.ktconstraints.solve.z3.port.Z3Port
+import io.github.gciatto.ktconstraints.solve.z3.translation.Z3Support
 import io.github.gciatto.ktconstraints.solve.z3.translation.Z3Translation
 import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
@@ -75,8 +76,11 @@ internal class Z3SessionOptimizer<T>(
                     }
                 }
                 CheckStatus.SATISFIABLE -> {
-                    // shortcut: unboundedness is the optimizer's claim, as in batch solves.
+                    // Keep the same conservative nonlinear unboundedness policy as batch solves.
                     if (optimum.infinity != Rational.ZERO) {
+                        if (Z3Support.hasRealProduct(active + assumptions + objective.expression)) {
+                            return unconfirmed("nonlinear unboundedness is unconfirmed")
+                        }
                         return SolveResult(SolveStatus.UNBOUNDED, null, descriptor, metadata = SolveMetadata(messages))
                     }
                     record()
