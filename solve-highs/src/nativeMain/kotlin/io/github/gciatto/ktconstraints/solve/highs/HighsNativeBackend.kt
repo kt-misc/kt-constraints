@@ -1,3 +1,5 @@
+@file:OptIn(io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi::class)
+
 package io.github.gciatto.ktconstraints.solve.highs
 
 import io.github.gciatto.ktconstraints.model.ConstraintModel

@@ -1,9 +1,12 @@
+@file:OptIn(io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi::class)
+
 package io.github.gciatto.ktconstraints.solve.ojalgo
 
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointStream
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedConstraintSolver
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedSolutionStream
@@ -21,6 +24,6 @@ internal class OjAlgoSolver(
         val report = OjAlgoBackend().support(model, options)
         if (!report.isSupported) throw UnsupportedModelException(report)
         val program = QuadraticProgram.of(model)
-        return OjAlgoStream(model, program, options, descriptor, runs(), onClosed)
+        return FloatingPointStream(model, program, options, descriptor, runs(), onClosed)
     }
 }

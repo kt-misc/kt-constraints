@@ -1,4 +1,4 @@
-package io.github.gciatto.ktconstraints.solve.ojalgo
+package io.github.gciatto.ktconstraints.solve.linear.floating
 
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.SolveOptions
@@ -13,15 +13,15 @@ import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedSolutionStream
 import io.github.gciatto.ktconstraints.solve.stream.SolutionEvent
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
-import kotlinx.coroutines.future.await
 
-/** One ojAlgo run, emitting at most one exactly checked incumbent and then its completion. */
-internal class OjAlgoStream(
+/** One floating-point run, emitting at most one exactly checked incumbent and then its completion. */
+@io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi
+class FloatingPointStream(
     private val model: ConstraintModel,
     private val program: QuadraticProgram,
     private val options: SolveOptions,
     descriptor: SolverDescriptor,
-    private val run: OjAlgoRun,
+    private val run: FloatingPointRun,
     onClosed: () -> Unit,
 ) : ManagedSolutionStream(descriptor, onClosed) {
     private var completion: SolveCompleted? = null
@@ -29,26 +29,22 @@ internal class OjAlgoStream(
     private val messages = mutableListOf<String>()
 
     override suspend fun readNext(): SolutionEvent {
-        val pending = completion
-        return when {
-            pending != null -> {
-                // A solution limit stops the stream at its incumbent: optimality is not claimed beyond the limit.
-                val limited = incumbent != null && options.solutionLimit?.let { it <= 1 } == true
-                if (limited) finish(SolveStatus.FEASIBLE, incumbent, TerminationReason.RESOURCE_LIMIT) else pending
-            }
-            options.timeoutMillis == 0L -> finish(SolveStatus.UNKNOWN, null, TerminationReason.TIMEOUT)
-            else -> {
-                val outcome = run.run(program.linear, program.objective?.hessian.orEmpty(), options.timeoutMillis).await()
-                if (outcome.detail.isNotEmpty()) messages += outcome.detail
-                when (outcome.status) {
-                    OjAlgoStatus.OPTIMAL -> incumbent(outcome, SolveStatus.OPTIMAL, TerminationReason.COMPLETED)
-                    OjAlgoStatus.INFEASIBLE -> finish(SolveStatus.INFEASIBLE, null, TerminationReason.COMPLETED)
-                    OjAlgoStatus.UNBOUNDED -> finish(SolveStatus.UNBOUNDED, null, TerminationReason.COMPLETED)
-                    OjAlgoStatus.TIME_LIMIT -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.TIMEOUT)
-                    OjAlgoStatus.INTERRUPTED -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.CANCELLED)
-                    OjAlgoStatus.OTHER -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.COMPLETED)
-                }
-            }
+        completion?.let { pending ->
+            // A solution limit stops the stream at its incumbent: optimality is not claimed beyond the limit.
+            val limited = incumbent != null && options.solutionLimit?.let { it <= 1 } == true
+            return if (limited) finish(SolveStatus.FEASIBLE, incumbent, TerminationReason.RESOURCE_LIMIT) else pending
+        }
+        if (options.timeoutMillis == 0L) return finish(SolveStatus.UNKNOWN, null, TerminationReason.TIMEOUT)
+        val outcome = run.run(program, options.timeoutMillis)
+        if (outcome.detail.isNotEmpty()) messages += outcome.detail
+        return when (outcome.status) {
+            FloatingPointStatus.OPTIMAL -> incumbent(outcome, SolveStatus.OPTIMAL, TerminationReason.COMPLETED)
+            FloatingPointStatus.INFEASIBLE -> finish(SolveStatus.INFEASIBLE, null, TerminationReason.COMPLETED)
+            FloatingPointStatus.UNBOUNDED -> finish(SolveStatus.UNBOUNDED, null, TerminationReason.COMPLETED)
+            FloatingPointStatus.INFEASIBLE_OR_UNBOUNDED -> finish(SolveStatus.INFEASIBLE_OR_UNBOUNDED, null, TerminationReason.COMPLETED)
+            FloatingPointStatus.TIME_LIMIT -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.TIMEOUT)
+            FloatingPointStatus.INTERRUPTED -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.CANCELLED)
+            FloatingPointStatus.OTHER -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.SOLVER_FAILURE)
         }
     }
 
@@ -56,7 +52,7 @@ internal class OjAlgoStream(
 
     /** Emits the checked incumbent of [outcome], if any, with [status]; without one, completes as unknown. */
     private fun incumbent(
-        outcome: OjAlgoOutcome,
+        outcome: FloatingPointOutcome,
         status: SolveStatus,
         reason: TerminationReason,
     ): SolutionEvent {
@@ -64,7 +60,7 @@ internal class OjAlgoStream(
         val solution = FloatingPointPrograms.accept(program.linear, values, options, descriptor.id)
         messages += "Floating-point solution: largest exact excess ${solution.violation}"
         val found = FloatingPointPrograms.found(model, solution)
-        // ojAlgo calls a solved satisfaction model optimal; without an objective it is only a feasible solution.
+        // An engine calls a solved satisfaction model optimal; without an objective it is only a feasible solution.
         finish(if (model.objective == null && status == SolveStatus.OPTIMAL) SolveStatus.FEASIBLE else status, found, reason)
         incumbent = found
         return found

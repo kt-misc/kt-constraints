@@ -1,9 +1,16 @@
+@file:OptIn(io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi::class)
+
 package io.github.gciatto.ktconstraints.solve.ojalgo
 
 import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
+import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.linear.approximate
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointOutcome
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointRun
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointStatus
+import kotlinx.coroutines.future.await
 import org.ojalgo.optimisation.ExpressionsBasedModel
 import org.ojalgo.optimisation.Optimisation
 import org.ojalgo.optimisation.integer.IntegerStrategy
@@ -12,21 +19,20 @@ import java.util.concurrent.CompletableFuture
 import kotlin.time.TimeSource
 
 /** One worker-owned model; interruption also cancels ojAlgo's branch-and-bound worker futures. */
-internal class OjAlgoRun {
+internal class OjAlgoRun : FloatingPointRun {
     private val lock = Any()
     private var interrupted = false
     private var worker: Thread? = null
 
-    fun run(
-        program: LinearProgram,
-        hessian: Map<Pair<Int, Int>, Rational>,
+    override suspend fun run(
+        program: QuadraticProgram,
         timeoutMillis: Long?,
-    ): CompletableFuture<OjAlgoOutcome> =
+    ): FloatingPointOutcome =
         synchronized(lock) {
             if (interrupted) {
-                CompletableFuture.completedFuture(OjAlgoOutcome(OjAlgoStatus.INTERRUPTED, null, "Cancelled before execution"))
+                CompletableFuture.completedFuture(FloatingPointOutcome(FloatingPointStatus.INTERRUPTED, null, "Cancelled before execution"))
             } else {
-                CompletableFuture.supplyAsync({ solve(program, hessian, timeoutMillis) }) { task ->
+                CompletableFuture.supplyAsync({ solve(program.linear, program.objective?.hessian.orEmpty(), timeoutMillis) }) { task ->
                     worker =
                         Thread(task, "kt-constraints-ojalgo").apply {
                             isDaemon = true
@@ -34,9 +40,9 @@ internal class OjAlgoRun {
                         }
                 }
             }
-        }
+        }.await()
 
-    fun interrupt() {
+    override fun interrupt() {
         synchronized(lock) {
             interrupted = true
             worker?.interrupt()
@@ -47,7 +53,7 @@ internal class OjAlgoRun {
         program: LinearProgram,
         hessian: Map<Pair<Int, Int>, Rational>,
         timeoutMillis: Long?,
-    ): OjAlgoOutcome {
+    ): FloatingPointOutcome {
         val started = TimeSource.Monotonic.markNow()
         val native = ExpressionsBasedModel()
         try {
@@ -58,18 +64,19 @@ internal class OjAlgoRun {
             val result = if (program.objective?.maximize == true) native.maximise() else native.minimise()
             val status =
                 when (result.state) {
-                    Optimisation.State.OPTIMAL, Optimisation.State.DISTINCT -> OjAlgoStatus.OPTIMAL
-                    Optimisation.State.INFEASIBLE -> OjAlgoStatus.INFEASIBLE
-                    Optimisation.State.UNBOUNDED -> OjAlgoStatus.UNBOUNDED
+                    Optimisation.State.OPTIMAL, Optimisation.State.DISTINCT -> FloatingPointStatus.OPTIMAL
+                    Optimisation.State.INFEASIBLE -> FloatingPointStatus.INFEASIBLE
+                    Optimisation.State.UNBOUNDED -> FloatingPointStatus.UNBOUNDED
                     else ->
                         when {
-                            Thread.currentThread().isInterrupted -> OjAlgoStatus.INTERRUPTED
-                            timeoutMillis != null && started.elapsedNow().inWholeMilliseconds >= timeoutMillis -> OjAlgoStatus.TIME_LIMIT
-                            else -> OjAlgoStatus.OTHER
+                            Thread.currentThread().isInterrupted -> FloatingPointStatus.INTERRUPTED
+                            timeoutMillis != null && started.elapsedNow().inWholeMilliseconds >= timeoutMillis ->
+                                FloatingPointStatus.TIME_LIMIT
+                            else -> FloatingPointStatus.OTHER
                         }
                 }
             val values = if (result.state.isFeasible) List(program.columns.size) { result.doubleValue(it) } else null
-            return OjAlgoOutcome(status, values, "ojAlgo state ${result.state}")
+            return FloatingPointOutcome(status, values, "ojAlgo state ${result.state}")
         } finally {
             native.dispose()
         }

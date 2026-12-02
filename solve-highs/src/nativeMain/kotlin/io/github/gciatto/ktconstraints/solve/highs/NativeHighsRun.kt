@@ -1,4 +1,8 @@
-@file:OptIn(ExperimentalForeignApi::class, ExperimentalAtomicApi::class)
+@file:OptIn(
+    io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi::class,
+    ExperimentalForeignApi::class,
+    ExperimentalAtomicApi::class,
+)
 
 package io.github.gciatto.ktconstraints.solve.highs
 
@@ -17,7 +21,10 @@ import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_setDoubleOptionVal
 import io.github.gciatto.ktconstraints.solve.highs.capi.khs_watch
 import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
+import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.linear.approximate
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointOutcome
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointRun
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.DoubleVar
@@ -42,18 +49,17 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /** One blocking HiGHS C API run on an IO thread; its interrupt flag is polled by HiGHS' interrupt callbacks. */
-internal class NativeHighsRun : HighsRun {
+internal class NativeHighsRun : FloatingPointRun {
     private val lock = AtomicBoolean(false)
     private var flag: IntVar? = null
     private var interrupted = false
 
     override suspend fun run(
-        program: LinearProgram,
-        hessian: Map<Pair<Int, Int>, Rational>,
+        program: QuadraticProgram,
         timeoutMillis: Long?,
-    ): HighsOutcome =
+    ): FloatingPointOutcome =
         coroutineScope {
-            val task = async(Dispatchers.IO) { solve(program, hessian, timeoutMillis) }
+            val task = async(Dispatchers.IO) { solve(program.linear, program.objective?.hessian.orEmpty(), timeoutMillis) }
             try {
                 task.await()
             } catch (cancelled: CancellationException) {
@@ -72,7 +78,7 @@ internal class NativeHighsRun : HighsRun {
         program: LinearProgram,
         hessian: Map<Pair<Int, Int>, Rational>,
         timeoutMillis: Long?,
-    ): HighsOutcome {
+    ): FloatingPointOutcome {
         val highs = checkNotNull(Highs_create()) { "HiGHS could not create an instance" }
         val watched = nativeHeap.alloc<IntVar>().also { it.value = 0 }
         locked {
@@ -192,7 +198,7 @@ internal class NativeHighsRun : HighsRun {
     private fun outcome(
         highs: COpaquePointer,
         columns: Int,
-    ): HighsOutcome =
+    ): FloatingPointOutcome =
         memScoped {
             val model = Highs_getModelStatus(highs)
             val primal = alloc<IntVar>()
@@ -206,7 +212,7 @@ internal class NativeHighsRun : HighsRun {
                 } else {
                     null
                 }
-            HighsOutcome(HighsStatus.of(model), values, "HiGHS model status $model")
+            FloatingPointOutcome(HighsStatus.of(model), values, "HiGHS model status $model")
         }
 
     private inline fun <T> locked(block: () -> T): T {

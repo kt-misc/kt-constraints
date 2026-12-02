@@ -1,9 +1,15 @@
+@file:OptIn(io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi::class)
+
 package io.github.gciatto.ktconstraints.solve.highs
 
 import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
+import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.linear.approximate
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointOutcome
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointRun
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointStatus
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
 
 /**
@@ -12,16 +18,17 @@ import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionExcep
  */
 internal class JsHighsRun(
     private val highs: dynamic,
-) : HighsRun {
+) : FloatingPointRun {
     private var interrupted = false
 
     override suspend fun run(
-        program: LinearProgram,
-        hessian: Map<Pair<Int, Int>, Rational>,
+        program: QuadraticProgram,
         timeoutMillis: Long?,
-    ): HighsOutcome {
-        if (interrupted) return HighsOutcome(HighsStatus.INTERRUPTED, null)
-        val input = data(program)
+    ): FloatingPointOutcome {
+        if (interrupted) return FloatingPointOutcome(FloatingPointStatus.INTERRUPTED, null)
+        val linear = program.linear
+        val hessian = program.objective?.hessian.orEmpty()
+        val input = data(linear)
         if (hessian.isNotEmpty()) input.hessian = hessian(program.columns.size, hessian)
         val model: dynamic = highs.createModel(input)
         try {
@@ -38,7 +45,7 @@ internal class JsHighsRun(
                 } else {
                     null
                 }
-            return HighsOutcome(HighsStatus.of(status), values, "HiGHS model status $status")
+            return FloatingPointOutcome(HighsStatus.of(status), values, "HiGHS model status $status")
         } finally {
             model.dispose()
         }
