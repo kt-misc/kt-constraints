@@ -100,6 +100,7 @@ internal class BranchAndBound(
             val incumbentScore = best?.score
             if (incumbentScore != null && node.bound != null && node.bound <= incumbentScore) continue
             nodes++
+            node.restoreWarmStart()
             val result = relaxation.solve(score, node.tightenings, stopAtFirst)
             if (result == Relaxation.Result.Infeasible) continue
             if (result == Relaxation.Result.Unbounded) {
@@ -135,6 +136,7 @@ internal class BranchAndBound(
         index: Int,
         bound: DeltaRational,
     ): List<Node> {
+        val restoreWarmStart = relaxation.saveWarmStart()
         val floor = relaxation.floor(index)
         val fraction = relaxation.value(index) - Rational.of(floor)
         val down =
@@ -142,12 +144,14 @@ internal class BranchAndBound(
                 node.tightenings + Relaxation.Tightening(index, null, Rational.of(floor)),
                 bound,
                 Branch(index, false, fraction),
+                restoreWarmStart,
             )
         val up =
             Node(
                 node.tightenings + Relaxation.Tightening(index, Rational.of(floor + BigInteger.ONE), null),
                 bound,
                 Branch(index, true, Rational.ONE - fraction),
+                restoreWarmStart,
             )
         return if (fraction >= HALF) listOf(down, up) else listOf(up, down)
     }
@@ -204,6 +208,8 @@ internal class BranchAndBound(
         val bound: DeltaRational?,
         /** Branch responsible for this node. */
         val branch: Branch?,
+        /** Restores the parent hint, retained only while this node remains pending. */
+        val restoreWarmStart: () -> Unit = {},
     )
 
     /** A branching on column [index], [up] or down, moving it by [distance] from the parent's value. */

@@ -8,13 +8,13 @@ import io.github.gciatto.ktconstraints.solve.linear.LinearRow
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 
 /** Exact primal active-set optimization; every mathematical outcome is independently certified. */
-internal class ActiveSetQpSolver private constructor(
+internal class ActiveSetQpSolver(
     /** Original objective, used for exact returned objective values. */
     private val program: QuadraticProgram,
     /** Continuous node data used by both search and certificate checks. */
-    private val problem: QuadraticProblem,
+    private val problem: QuadraticProblem = QuadraticProblem(program),
     /** Cooperative interruption probe. */
-    private val stopped: () -> Boolean,
+    private val stopped: () -> Boolean = { false },
 ) {
     /** Independent active inequality indices in certificate order. */
     private val active = mutableListOf<Int>()
@@ -25,21 +25,52 @@ internal class ActiveSetQpSolver private constructor(
     /** Working inequalities followed by all equalities. */
     private val working: List<LinearRow> get() = active.map { problem.inequalities[it] } + problem.equalities
 
-    /** Finds a feasible start and runs at most the requested number of iterations. */
-    private fun solve(iterationBudget: Int): QpResult {
+    /** Iterations performed by this solver, including a rejected hint's exact fallback. */
+    var iterations: Int = 0
+        private set
+
+    /** Final primal point and independent working rows, suitable as an untrusted child hint. */
+    val warmStart: QpWarmStart get() = QpWarmStart(x.toList(), active.map { problem.inequalities[it] })
+
+    /** Finds a feasible start and runs at most the requested number of iterations per attempt. */
+    fun solve(
+        iterationBudget: Int = 10_000,
+        warmStart: QpWarmStart? = null,
+    ): QpResult {
+        require(iterationBudget >= 0) { "Iteration budget must be nonnegative" }
         require(problem.supported && problem.convex) { "Active-set QP requires a convex continuous program without strict rows" }
-        val feasible = QuadraticFeasibility.simplex(problem.size, problem.inequalities + problem.equalities, stopped)
-        if (!feasible.check()) return QuadraticFeasibility.refutation(program, problem, feasible)
-        x = List(problem.size) { feasible.valueOf(it).real }
-        problem.inequalities.indices.forEach { i ->
+        active.clear()
+        if (stopped()) throw SimplexStopped()
+        x = warmStart?.point?.let { repair(it) } ?: run {
+            val feasible = QuadraticFeasibility.simplex(problem.size, problem.inequalities + problem.equalities, stopped)
+            if (!feasible.check()) return QuadraticFeasibility.refutation(program, problem, feasible)
+            List(problem.size) { feasible.valueOf(it).real }
+        }
+        val hinted = warmStart?.active.orEmpty().mapNotNull { row -> problem.inequalities.indexOf(row).takeIf { it >= 0 } }
+        (hinted + problem.inequalities.indices).distinct().forEach { i ->
             if (problem.along(problem.inequalities[i], x) == problem.inequalities[i].rhs) addIndependent(i)
         }
         repeat(iterationBudget) {
             if (stopped()) throw SimplexStopped()
+            iterations++
             val result = iterate()
-            if (result != null) return result
+            if (result != null && result != QpResult.Unknown) return result
+            if (result == QpResult.Unknown) return if (warmStart == null) result else solve(iterationBudget)
         }
-        return QpResult.Unknown
+        return if (warmStart == null) QpResult.Unknown else solve(iterationBudget)
+    }
+
+    /** Clips only simple bounds, then rejects the entire point unless every node constraint holds exactly. */
+    private fun repair(point: List<Rational>): List<Rational>? {
+        if (point.size != problem.size) return null
+        val repaired = point.toMutableList()
+        for (row in problem.inequalities) {
+            val term = row.terms.entries.singleOrNull() ?: continue
+            if (term.value == Rational.ZERO) continue
+            val bound = row.rhs / term.value
+            repaired[term.key] = if (term.value > Rational.ZERO) minOf(repaired[term.key], bound) else maxOf(repaired[term.key], bound)
+        }
+        return repaired.takeIf { problem.feasible(it) }
     }
 
     /** Takes an active-set step or returns certified terminal evidence. */
@@ -182,9 +213,10 @@ internal class ActiveSetQpSolver private constructor(
             iterationBudget: Int = 10_000,
             problem: QuadraticProblem = QuadraticProblem(program),
             stopped: () -> Boolean = { false },
+            warmStart: QpWarmStart? = null,
         ): QpResult {
             require(iterationBudget >= 0) { "Iteration budget must be nonnegative" }
-            return ActiveSetQpSolver(program, problem, stopped).solve(iterationBudget)
+            return ActiveSetQpSolver(program, problem, stopped).solve(iterationBudget, warmStart)
         }
     }
 }

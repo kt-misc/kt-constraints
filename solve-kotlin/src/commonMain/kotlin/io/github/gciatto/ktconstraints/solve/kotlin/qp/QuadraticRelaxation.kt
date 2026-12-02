@@ -12,7 +12,6 @@ import org.gciatto.kt.math.BigInteger
 /**
  * Exact convex QP relaxations of a mixed-integer quadratic program, in the search's maximization convention. Node
  * optima are KKT-checked by [ActiveSetQpSolver]; an unknown node interrupts the search with [SimplexStopped].
- * shortcut: QP nodes start cold; add warm starts when node setup dominates MIQP benchmarks.
  */
 internal class QuadraticRelaxation(
     /** Original mixed-integer objective and rows. */
@@ -21,6 +20,8 @@ internal class QuadraticRelaxation(
     private val stopped: () -> Boolean = { false },
     /** Per-node active-set limit; exhaustion interrupts the integer proof. */
     private val iterationBudget: Int = 10_000,
+    /** Allows differential checks against cold node solves. */
+    private val warmStarts: Boolean = true,
 ) : Relaxation {
     /** LP feasibility ignores the quadratic objective when testing the recession-ray argument. */
     private val feasibility = LinearRelaxation(program.linear, stopped)
@@ -30,6 +31,12 @@ internal class QuadraticRelaxation(
 
     /** Last node's continuous point. */
     private var point = emptyList<Rational>()
+
+    /** Parent hint restored by the search before a child is solved. */
+    private var start: QpWarmStart? = null
+
+    /** Exact active-set iterations across all nodes. */
+    private var iterations = 0
 
     /** Columns whose integrality is enforced by the shared search. */
     override val integers = program.columns.indices.filter { program.columns[it].integer }
@@ -60,15 +67,26 @@ internal class QuadraticRelaxation(
                 lo to hi
             }
         val problem = QuadraticProblem(program, overrides, relaxIntegers = true)
-        return when (val result = ActiveSetQpSolver.solve(program, iterationBudget, problem, stopped)) {
+        val solver = ActiveSetQpSolver(program, problem, stopped)
+        val hint = start.takeIf { warmStarts && bounds.isNotEmpty() }
+        val result = solver.solve(iterationBudget, hint)
+        iterations += solver.iterations
+        return when (result) {
             is QpResult.Optimal -> {
                 point = result.x
+                if (warmStarts) start = solver.warmStart
                 Relaxation.Result.Optimal(DeltaRational.of(result.objective * sign))
             }
             is QpResult.Infeasible -> Relaxation.Result.Infeasible
             is QpResult.Unbounded -> Relaxation.Result.Unbounded
             QpResult.Unknown -> throw SimplexStopped()
         }
+    }
+
+    /** Both children retain their parent's final working set even if other nodes are solved first. */
+    override fun saveWarmStart(): () -> Unit {
+        val parent = start
+        return { start = parent }
     }
 
     /** Concrete point from the most recent certified optimum. */
@@ -94,6 +112,6 @@ internal class QuadraticRelaxation(
         return DeltaRational.of(objective)
     }
 
-    /** LP work performed by auxiliary integer-feasibility searches. */
-    override fun statistics(): Map<String, String> = feasibility.statistics()
+    /** Exact active-set iterations and auxiliary integer-feasibility LP work. */
+    override fun statistics(): Map<String, String> = feasibility.statistics() + mapOf("qpIterations" to iterations.toString())
 }

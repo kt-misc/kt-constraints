@@ -14,6 +14,9 @@ internal interface Relaxation {
     /** Optional verified shortcut and root strengthening before visiting nodes. */
     fun prepare(score: Map<Int, Rational>): BranchAndBound.Incumbent? = null
 
+    /** Captures only an optimization hint; the returned action restores it before solving either child. */
+    fun saveWarmStart(): () -> Unit = {}
+
     /** Solves a node; feasibility searches ignore the optimization objective. */
     fun solve(
         score: Map<Int, Rational>,
