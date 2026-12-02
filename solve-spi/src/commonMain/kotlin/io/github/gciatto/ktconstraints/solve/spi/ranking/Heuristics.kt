@@ -123,7 +123,7 @@ object Heuristics {
                     SMT -> Score(0.5, "$SMT optimizes non-linear real arithmetic")
                     else -> Score(-1.0, "$paradigm lacks real arithmetic")
                 }
-            // shortcut: scored like non-linear integers until products are linearized for MIP routes.
+            // shortcut: direct BQPs use nonlinear scores; Portfolio ranks linearized MIP models separately. Revisit joint ranking.
             ProblemClass.BINARY_QUADRATIC_PROGRAM, ProblemClass.NONLINEAR_INTEGER ->
                 when (paradigm) {
                     CP -> Score(1.0, "$CP propagates products natively")
