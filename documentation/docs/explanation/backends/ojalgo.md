@@ -27,6 +27,8 @@ certificates. Only `OPTIMAL` and `DISTINCT` engine states establish optimality; 
 `UNKNOWN` with `TIMEOUT` before execution. Cancellation interrupts the solve thread and ojAlgo's
 branch-and-bound worker futures; the worker owns and disposes its model.
 
-The JVM default bundle appends ojAlgo after the existing floating-point routes and before MiniZinc.
-This position is provisional pending route benchmarks; no preceding route changes position.
+The JVM default bundle registers ojAlgo after Kotlin and before Z3. In the
+[repeated route benchmarks](../../reference/benchmarks.md#repeated-route-selection-2026-12-02) it is the fastest
+JVM route for `QUADRATIC_PROGRAM` and `LINEAR_PROGRAM`, so the default loader prefers it there once a numeric
+tolerance makes it eligible; Kotlin stays first for MIQP, where ojAlgo timed out on the larger coupled lots.
 See [solvers and routes](../../reference/solvers-and-routes.md) and [automatic selection](selection.md).

@@ -70,7 +70,7 @@ Release configuration adopted GitHub Packages for Maven and npm artifacts and re
 | Java and TypeScript facades | Implemented | Real language-boundary tests; facade surfaces differ from the full Kotlin API |
 | C facade | Implemented, restricted | Shared library for desktop targets; Boolean, integer and exact real modelling, LP/MILP and batch solving through the Native defaults |
 | Automatic selection (`AutoBackend`) | Implemented | Explicit platform bundles, eligibility checks, explained heuristics, fallback and races; Kotlin included on every platform; browser MiniZinc requires explicit loading |
-| Benchmark-informed ranking | Partial | Recorded measurements and an experimental evidence interface; no timing dataset in the default policy |
+| Benchmark-informed ranking | Implemented for measured classes | Static per-class route orders from repeated JVM, Node and Linux Native measurements; unmeasured classes retain registration order and the timing-evidence interface remains experimental |
 | Pure-Kotlin route | Implemented | Published for JVM, JS and Native with shared-contract coverage; in every default registry, ordered by benchmarks |
 | Platform reach | Partial | JVM, Kotlin/JS and desktop Native integrations; iOS compilation does not provision Z3; Kotlin/Wasm targets await dependencies and binding work |
 | Distribution | Partial | Release configuration for GitHub Packages and C release archives; Maven Central and npmjs publication remain planned |

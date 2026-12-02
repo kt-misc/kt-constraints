@@ -34,14 +34,16 @@ KT_CONSTRAINTS_ROUTE_BENCHMARK=1 KT_CONSTRAINTS_Z3_LIBRARY=solve-z3/build/z3-nat
 
 Provision the Z3 shared library before the Native route run; the path above is the repository’s
 provisioned test-library location. Platform rows start with `BENCH,`; route rows start with
-`ROUTE,` and include each route’s position in the order `AutoBackend.load()` tries them (runs before
-2026-11-25 recorded the default-policy rank instead). Route benchmarks cover the bundled routes, `kotlin/direct`
+`ROUTE,` and include each route’s position in the eligible registration order, before per-class scoring (runs before
+2026-11-25 recorded the general feature-policy rank instead). The last column is `repeats`, added on 2026-12-02;
+older rows omit it. Route benchmarks cover the bundled routes, `kotlin/direct`
 included; set `MINIZINC_EXECUTABLE` to add the MiniZinc routes on the JVM, Node and Native.
 
 | Route benchmark variable | Default | Meaning |
 |---|---|---|
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_SCALES` | `1 2 3` | Instance scales |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_SEEDS` | `3` | Seeds per scale |
+| `KT_CONSTRAINTS_ROUTE_BENCHMARK_REPEATS` | `1` | Fresh solves per seed; seed time is their median; all repeats must answer |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_TIMEOUT` | `10000` | Milliseconds per solve |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES` | `catalogue linear` | `catalogue` (CP/SAT), `linear` (LP/MILP), `quadratic` (QP/MIQP), or a space-separated combination |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_ROUTES` | all | Route ids to measure, such as `kotlin/direct` |
@@ -162,7 +164,7 @@ Scale 6:
 | integer-program | 7 | 16 | 7 | 8 | 8 | 10 | 13 | 7 | 81 | 4 | 8 | 23 |
 | single-machine | 10000* | timeout | timeout | 9930* | 43 | timeout | timeout | — | timeout | 10000* | — | timeout |
 
-Selection rules suggested by this recorded run; the default registration orders follow rules 1, 2, 4, 5, 6, 9, 10, 11, 12 and 13:
+Selection rules suggested by this historical run; the then-current registration orders followed rules 1, 2, 4, 5, 6, 9, 10, 11, 12 and 13:
 
 1. **JVM, `CP_GLOBALS`: CP-SAT first, as the default policy already ranks it.** It is never the fastest on easy
    instances (its fixed cost is about 5-10 ms), but it is the only route that stays flat on single-machine scheduling,
@@ -290,6 +292,8 @@ Scale 16:
 
 ## Quadratic programs
 
+This exploratory run is superseded by [the repeated measurements below](#repeated-route-selection-2026-12-02), including ojAlgo and coupled integer lots.
+
 Measured on **2026-12-02**, with scales **2, 4 and 8**, **3 seeds** (0–2) and a **10 s timeout** per solve.
 `KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES=quadratic` selects `QuadraticCatalogue`:
 
@@ -360,7 +364,7 @@ Scale 8 (QP columns: 64; MIQP columns: 10):
 | portfolio | 93 | 188 | 96 | 138 | NM |
 | miqp-small | 5 | 10 | — | 4 | — |
 
-**Ranking decision: keep every `DefaultBackends` order unchanged.** Kotlin is the only eligible bundled JVM route
+**Superseded decision from this exploratory run: keep every `DefaultBackends` order unchanged.** Kotlin is the only eligible bundled JVM route
 and the only measured Native route. On Node, HiGHS Wasm is faster on these continuous QPs, including 95 vs 397 ms
 for planted QP at scale 8, but it does not solve MIQP. Promoting it in the fixed registration order would also
 change earlier families: the recorded scale-3 Node integer program takes 1 ms in Kotlin against 7 ms in HiGHS,
@@ -371,3 +375,331 @@ about its relative performance. These small, structured convex families do not c
 or difficult coupled MIQPs; seed-dependent timing spread is especially visible in least squares.
 
 These are observations from the stated hosts and versions, not performance guarantees. See [Solvers and routes](solvers-and-routes.md) for the actual registered defaults and [Run tests and benchmarks](../how-to/contributing/run-tests-and-benchmarks.md) for reproduction steps.
+
+## Repeated route selection (2026-12-02)
+
+These measurements replace the preceding fixed-order and exploratory quadratic decisions for the measured classes.
+Host: Linux x64, Intel Xeon Gold 6226R at 2.90 GHz, 16 logical CPUs online, OpenJDK 21.0.13.1,
+Gradle-managed Node 22.23.5, Gradle 9.9.1 and Kotlin 2.4.21;
+ojAlgo 57.7.0, Z3 4.14.0 on JVM and Native, Z3 Wasm 5.3.3, HiGHS npm 1.16.0 and OR-Tools' HiGHS 1.12.0.
+The JVM used the Gradle test task, Node the Kotlin/JS Node task, and Native an optimized `linuxX64` release test
+executable. Platforms and catalogue groups ran sequentially, with no other task from this work running in parallel.
+
+Settings: **5 seeds (0–4), 3 fresh-solver repetitions per seed, 30,000 ms per solve**. Catalogue scales were **3 and 6**,
+linear scales **4 and 8**, on every platform. Quadratic scales were **12 and 16 on JVM**, **8 and 12 on Node and Native**;
+the latter keep exact MIQP search within the run budget after the JVM scale-16 lot instance took seconds to tens of seconds. Static catalogue families retain one
+instance per scale, repeated three times; their seed does not change the model. The route/family warm-up uses scale 1. The JS harness skips opt-in measurements during Gradle test discovery,
+so only the recorded execution measures them.
+Native Z3 was extracted from the pinned Maven runtime using `:solve-z3:extractZ3Native`, with
+`KT_CONSTRAINTS_Z3_LIBRARY=solve-z3/build/z3-native/linuxX64/libz3.so`. **Native HiGHS and MiniZinc were not provisioned**;
+they have no cells or new ranking evidence here, so on Native they rank after the measured routes of each class
+(Kotlin answers every measured class first, so this only affects fallback). Unavailable runtimes are not recorded
+as timeouts.
+
+**Z3 Wasm ran out of memory** on Node at `set-cover` scale 8 (`Cannot enlarge memory arrays to size 2149113856
+bytes`, the 2 GiB Wasm limit), and the Node process then hung instead of failing the solve. The linear group was
+rerun without Z3 Wasm; its earlier rows are kept, and the two linear cells it never reached (`set-cover` and
+`multi-knapsack` at scale 8) are recorded as 0/5 at the timeout. Z3 Wasm already timed out on `lp-planted` and
+`milp-knapsack` at scale 8, so this does not change any order. An exploratory catalogue run at scales 2 and 3 was
+discarded: its 0–10 ms cells could not separate CP routes, whereas scale 6 exposes Choco's scheduling timeouts.
+
+QP instances reach 64 and 96 real variables on Node/Native and 96 and 128 on JVM. `integer-lots` adds `8 + 2·scale` integers in 0..3, a budget equality
+and one continuous variable: minimize seeded positive weighted squared distances to quarter-integer centres plus
+`(cash - 1/3)^2` and an offset. Multiplying the integer cost by 16 gives integral costs; a budget-indexed dynamic
+program computes the optimum exactly without any solver, in quadratic time. Small cases are checked independently
+by exhaustive enumeration in `QuadraticCatalogueSpec`, including the continuous minimizer. Existing KKT and rounding
+certificates still check the other families. The job-shop fixture is fixed and the bit-vector fixture remains small;
+these measurements do not establish broad scheduling or bit-vector performance guarantees.
+
+Use the commands under [Run measurements](#run-measurements), with the following environment for each group:
+
+```sh
+export KT_CONSTRAINTS_ROUTE_BENCHMARK=1
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_SEEDS=5
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_REPEATS=3
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_TIMEOUT=30000
+# Run each pair separately on JVM, Node, then the release Native executable:
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES=catalogue
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_SCALES="3 6"
+# linear: "4 8"; quadratic: JVM "12 16", Node/Native "8 12"
+```
+
+This sandbox also required `-Pkotlin.compiler.execution.strategy=in-process` on Gradle invocations, because the
+Kotlin daemon could not write its marker directory. Node measurement commands also use
+`-PmochaTimeout=21600s`, matching the benchmark test's six-hour limit instead of the ordinary 180-second Mocha limit. Raw rows are saved in `.codex-out/bench-jvm.csv`,
+`.codex-out/bench-node.csv` and `.codex-out/bench-native.csv`; run logs retain individual failures and overruns.
+Those local measurement artifacts are separate from the documentation patch.
+
+Each cell is **median milliseconds (solved seeds / seeds)**. A seed time is the median of its three fresh-solver
+runs, and a seed counts as solved only if all three establish the expected status. Any unsuccessful seed contributes
+30,000 ms to the row median. Timings include solver creation, setup, translation, solve, projection and close, while model
+construction, backend loading and registry eligibility checks are outside the timed interval. Exact optima must match
+exactly; floating-point real routes receive explicit `NumericTolerance()` and must agree within relative `1e-4`.
+A dash means no eligible measured route, not a measured failure.
+
+Recorded outcomes count a seed only when every repetition succeeds:
+
+| Platform | Rows | Solved seeds | Route exceptions | Overruns above 32 s |
+|---|---:|---:|---:|---:|
+| jvm | 196 | 732/772 | 0 | 0 |
+| node | 92 | 352/380 | 0 | 0 |
+| native | 70 | 256/270 | 0 | 0 |
+
+Every reported proof passed the independent known-answer check. An unsolved seed is not an infeasibility or optimality claim.
+
+### JVM
+
+| family | scale | cp-sat/direct | choco/direct | kotlin/direct | z3/direct | scip/or-tools | highs/or-tools | ojalgo/direct |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| bounded-knapsack | 4 | 8 (5/5) | 30000 (0/5) | 1 (5/5) | 44 (5/5) | 7 (5/5) | 9 (5/5) | 4 (5/5) |
+| bounded-knapsack | 8 | 13 (5/5) | 30000 (0/5) | 7 (5/5) | 199 (5/5) | 8 (5/5) | 22 (5/5) | 3 (5/5) |
+| facility-location | 4 | — | — | 5 (5/5) | 84 (5/5) | 9 (5/5) | 13 (5/5) | 9 (5/5) |
+| facility-location | 8 | — | — | 16 (5/5) | 1335 (5/5) | 13 (5/5) | 26 (5/5) | 21 (5/5) |
+| lp-planted | 4 | — | — | 9 (5/5) | 799 (5/5) | 11 (5/5) | 5 (5/5) | 6 (5/5) |
+| lp-planted | 8 | — | — | 49 (5/5) | 25109 (3/5) | 19 (5/5) | 14 (5/5) | 11 (5/5) |
+| milp-knapsack | 4 | — | — | 9 (5/5) | 159 (5/5) | 6 (5/5) | 9 (5/5) | 8 (5/5) |
+| milp-knapsack | 8 | — | — | 8 (5/5) | 30000 (0/5) | 7 (5/5) | 20 (5/5) | 11 (5/5) |
+| multi-knapsack | 4 | 8 (5/5) | 4 (5/5) | 3 (5/5) | 34 (5/5) | 7 (5/5) | 9 (5/5) | 3 (5/5) |
+| multi-knapsack | 8 | 10 (5/5) | 93 (5/5) | 9 (5/5) | 93 (5/5) | 12 (5/5) | 19 (5/5) | 5 (5/5) |
+| set-cover | 4 | 6 (5/5) | 2 (5/5) | 1 (5/5) | 12 (5/5) | 8 (5/5) | 10 (5/5) | 2 (5/5) |
+| set-cover | 8 | 9 (5/5) | 2 (5/5) | 1 (5/5) | 18 (5/5) | 8 (5/5) | 11 (5/5) | 3 (5/5) |
+| integer-lots | 12 | — | — | 1323 (5/5) | — | — | — | 5049 (5/5) |
+| integer-lots | 16 | — | — | 9375 (5/5) | — | — | — | 30000 (2/5) |
+| least-squares | 12 | — | — | 2029 (5/5) | — | — | — | 956 (5/5) |
+| least-squares | 16 | — | — | 7035 (5/5) | — | — | — | 3354 (5/5) |
+| miqp-small | 12 | — | — | 13 (5/5) | — | — | — | 10 (5/5) |
+| miqp-small | 16 | — | — | 22 (5/5) | — | — | — | 14 (5/5) |
+| portfolio | 12 | — | — | 276 (5/5) | — | — | — | 153 (5/5) |
+| portfolio | 16 | — | — | 765 (5/5) | — | — | — | 429 (5/5) |
+| qp-planted | 12 | — | — | 573 (5/5) | — | — | — | 176 (5/5) |
+| qp-planted | 16 | — | — | 1317 (5/5) | — | — | — | 375 (5/5) |
+| assignment | 3 | 12 (5/5) | 2 (5/5) | 18 (5/5) | 83 (5/5) | 257 (5/5) | 139 (5/5) | — |
+| assignment | 6 | 16 (5/5) | 4 (5/5) | 116 (5/5) | 237 (5/5) | 1733 (5/5) | 2348 (5/5) | — |
+| bit-vectors | 3 | — | — | 0 (1/1) | 5 (1/1) | — | — | — |
+| bit-vectors | 6 | — | — | 0 (1/1) | 5 (1/1) | — | — | — |
+| graph-coloring | 3 | 9 (1/1) | 2 (1/1) | 3 (1/1) | 10 (1/1) | 17 (1/1) | 18 (1/1) | — |
+| graph-coloring | 6 | 10 (1/1) | 1 (1/1) | 5 (1/1) | 11 (1/1) | 26 (1/1) | 13 (1/1) | — |
+| integer-program | 3 | 6 (5/5) | 2 (5/5) | 0 (5/5) | 11 (5/5) | 6 (5/5) | 11 (5/5) | 2 (5/5) |
+| integer-program | 6 | 6 (5/5) | 8 (5/5) | 1 (5/5) | 11 (5/5) | 6 (5/5) | 9 (5/5) | 1 (5/5) |
+| job-shop | 3 | 8 (1/1) | 1 (1/1) | 4 (1/1) | 9 (1/1) | 9 (1/1) | 15 (1/1) | — |
+| job-shop | 6 | 8 (1/1) | 1 (1/1) | 3 (1/1) | 9 (1/1) | 9 (1/1) | 18 (1/1) | — |
+| knapsack | 3 | 5 (5/5) | 4 (5/5) | 3 (5/5) | 20 (5/5) | 6 (5/5) | 11 (5/5) | 6 (5/5) |
+| knapsack | 6 | 5 (5/5) | 8 (5/5) | 2 (5/5) | 39 (5/5) | 6 (5/5) | 10 (5/5) | 4 (5/5) |
+| n-queens | 3 | 40 (1/1) | 12 (1/1) | 6 (1/1) | 30 (1/1) | 360 (1/1) | 1089 (1/1) | — |
+| n-queens | 6 | 141 (1/1) | 28 (1/1) | 20 (1/1) | 1064 (1/1) | 6427 (1/1) | 3876 (1/1) | — |
+| pigeonhole | 3 | 2 (1/1) | 0 (1/1) | 0 (1/1) | 1530 (1/1) | 2117 (1/1) | 5377 (1/1) | — |
+| pigeonhole | 6 | 2 (1/1) | 0 (1/1) | 0 (1/1) | 30000 (0/1) | 30000 (0/1) | 30000 (0/1) | — |
+| single-machine | 3 | 15 (5/5) | 798 (5/5) | 152 (5/5) | 164 (5/5) | 431 (5/5) | 714 (5/5) | — |
+| single-machine | 6 | 34 (5/5) | 30000 (0/5) | 19080 (3/5) | 30000 (1/5) | 30000 (1/5) | 9822 (3/5) | — |
+
+### Node
+
+| family | scale | kotlin/direct | highs/wasm | z3/wasm |
+|---|---:|---:|---:|---:|
+| bounded-knapsack | 4 | 4 (5/5) | 7 (5/5) | 141 (5/5) |
+| bounded-knapsack | 8 | 23 (5/5) | 8 (5/5) | 164 (5/5) |
+| facility-location | 4 | 11 (5/5) | 14 (5/5) | 306 (5/5) |
+| facility-location | 8 | 45 (5/5) | 30 (5/5) | 2101 (5/5) |
+| lp-planted | 4 | 25 (5/5) | 15 (5/5) | 853 (5/5) |
+| lp-planted | 8 | 130 (5/5) | 51 (5/5) | 30000 (0/5) |
+| milp-knapsack | 4 | 11 (5/5) | 7 (5/5) | 216 (5/5) |
+| milp-knapsack | 8 | 28 (5/5) | 8 (5/5) | 30000 (0/5) |
+| multi-knapsack | 4 | 7 (5/5) | 7 (5/5) | 116 (5/5) |
+| multi-knapsack | 8 | 32 (5/5) | 10 (5/5) | 30000 (0/5) |
+| set-cover | 4 | 3 (5/5) | 10 (5/5) | 46 (5/5) |
+| set-cover | 8 | 6 (5/5) | 12 (5/5) | 30000 (0/5) |
+| integer-lots | 12 | 4711 (5/5) | — | — |
+| integer-lots | 8 | 511 (5/5) | — | — |
+| least-squares | 12 | 5920 (5/5) | 2680 (5/5) | — |
+| least-squares | 8 | 742 (5/5) | 309 (5/5) | — |
+| miqp-small | 12 | 35 (5/5) | — | — |
+| miqp-small | 8 | 13 (5/5) | — | — |
+| portfolio | 12 | 503 (5/5) | 261 (5/5) | — |
+| portfolio | 8 | 187 (5/5) | 95 (5/5) | — |
+| qp-planted | 12 | 1096 (5/5) | 302 (5/5) | — |
+| qp-planted | 8 | 331 (5/5) | 89 (5/5) | — |
+| assignment | 3 | 31 (5/5) | — | 593 (5/5) |
+| assignment | 6 | 202 (5/5) | — | 1553 (5/5) |
+| bit-vectors | 3 | 1 (1/1) | — | 10 (1/1) |
+| bit-vectors | 6 | 2 (1/1) | — | 10 (1/1) |
+| graph-coloring | 3 | 8 (1/1) | — | 47 (1/1) |
+| graph-coloring | 6 | 17 (1/1) | — | 57 (1/1) |
+| integer-program | 3 | 1 (5/5) | 7 (5/5) | 53 (5/5) |
+| integer-program | 6 | 7 (5/5) | 7 (5/5) | 65 (5/5) |
+| job-shop | 3 | 9 (1/1) | — | 37 (1/1) |
+| job-shop | 6 | 11 (1/1) | — | 36 (1/1) |
+| knapsack | 3 | 8 (5/5) | 7 (5/5) | 78 (5/5) |
+| knapsack | 6 | 11 (5/5) | 8 (5/5) | 88 (5/5) |
+| n-queens | 3 | 24 (1/1) | — | 445 (1/1) |
+| n-queens | 6 | 93 (1/1) | — | 4887 (1/1) |
+| pigeonhole | 3 | 1 (1/1) | — | 4080 (1/1) |
+| pigeonhole | 6 | 1 (1/1) | — | 30000 (0/1) |
+| single-machine | 3 | 279 (5/5) | — | 508 (5/5) |
+| single-machine | 6 | 30000 (2/5) | — | 30000 (1/5) |
+
+### Native linuxX64 release
+
+| family | scale | kotlin/direct | z3/native |
+|---|---:|---:|---:|
+| bounded-knapsack | 4 | 2 (5/5) | 46 (5/5) |
+| bounded-knapsack | 8 | 14 (5/5) | 197 (5/5) |
+| facility-location | 4 | 7 (5/5) | 83 (5/5) |
+| facility-location | 8 | 36 (5/5) | 1337 (5/5) |
+| lp-planted | 4 | 19 (5/5) | 795 (5/5) |
+| lp-planted | 8 | 132 (5/5) | 25173 (3/5) |
+| milp-knapsack | 4 | 6 (5/5) | 163 (5/5) |
+| milp-knapsack | 8 | 20 (5/5) | 30000 (0/5) |
+| multi-knapsack | 4 | 3 (5/5) | 35 (5/5) |
+| multi-knapsack | 8 | 18 (5/5) | 92 (5/5) |
+| set-cover | 4 | 2 (5/5) | 15 (5/5) |
+| set-cover | 8 | 3 (5/5) | 20 (5/5) |
+| integer-lots | 12 | 3305 (5/5) | — |
+| integer-lots | 8 | 334 (5/5) | — |
+| least-squares | 12 | 4214 (5/5) | — |
+| least-squares | 8 | 483 (5/5) | — |
+| miqp-small | 12 | 19 (5/5) | — |
+| miqp-small | 8 | 5 (5/5) | — |
+| portfolio | 12 | 399 (5/5) | — |
+| portfolio | 8 | 136 (5/5) | — |
+| qp-planted | 12 | 741 (5/5) | — |
+| qp-planted | 8 | 229 (5/5) | — |
+| assignment | 3 | 20 (5/5) | 83 (5/5) |
+| assignment | 6 | 154 (5/5) | 242 (5/5) |
+| bit-vectors | 3 | 0 (1/1) | 14 (1/1) |
+| bit-vectors | 6 | 0 (1/1) | 16 (1/1) |
+| graph-coloring | 3 | 3 (1/1) | 21 (1/1) |
+| graph-coloring | 6 | 8 (1/1) | 17 (1/1) |
+| integer-program | 3 | 0 (5/5) | 15 (5/5) |
+| integer-program | 6 | 2 (5/5) | 17 (5/5) |
+| job-shop | 3 | 6 (1/1) | 15 (1/1) |
+| job-shop | 6 | 4 (1/1) | 9 (1/1) |
+| knapsack | 3 | 3 (5/5) | 21 (5/5) |
+| knapsack | 6 | 4 (5/5) | 32 (5/5) |
+| n-queens | 3 | 8 (1/1) | 33 (1/1) |
+| n-queens | 6 | 46 (1/1) | 1049 (1/1) |
+| pigeonhole | 3 | 0 (1/1) | 1566 (1/1) |
+| pigeonhole | 6 | 0 (1/1) | 30000 (0/1) |
+| single-machine | 3 | 201 (5/5) | 169 (5/5) |
+| single-machine | 6 | 23439 (3/5) | 30000 (1/5) |
+
+### Derived per-class orders
+
+For each class and route, take the median of its family/scale row medians, weighting each row equally. First group
+routes that solved every measured eligible seed; routes with any failed seed follow them. Within each group, form
+a tie band from the fastest remaining median through 110% of that value, preserve the preceding global registration
+order within that band, then repeat. Unsupported families do not count as failures. This avoids conflating class
+preference with the separate eligibility checks. The raw `rank` column records the eligible registration order at
+measurement time, before these new class preferences.
+
+The following static tables are recorded in `BenchmarkOrder`; `BenchmarkRanking` scores position `i` in a list of
+length `n` as `-i/n`, and an unlisted route as `-1`. Unmeasured classes receive no opinion. Registration order breaks
+score ties; unlisted routes remain usable during fallback. Node measurements do not change browser selection.
+
+| Platform | ProblemClass | Fastest first |
+|---|---|---|
+| jvm | `BINARY_PROGRAM` | `kotlin/direct` → `ojalgo/direct` → `choco/direct` → `cp-sat/direct` → `scip/or-tools` → `highs/or-tools` → `z3/direct` |
+| jvm | `CP_GLOBALS` | `cp-sat/direct` → `choco/direct` → `kotlin/direct` → `z3/direct` → `scip/or-tools` → `highs/or-tools` |
+| jvm | `LINEAR_INTEGER` | `kotlin/direct` → `ojalgo/direct` → `cp-sat/direct` → `scip/or-tools` → `highs/or-tools` → `z3/direct` → `choco/direct` |
+| jvm | `LINEAR_PROGRAM` | `ojalgo/direct` → `highs/or-tools` → `scip/or-tools` → `kotlin/direct` → `z3/direct` |
+| jvm | `MIXED_INTEGER_PROGRAM` | `kotlin/direct` → `scip/or-tools` → `ojalgo/direct` → `highs/or-tools` → `z3/direct` |
+| jvm | `MIXED_INTEGER_QUADRATIC_PROGRAM` | `kotlin/direct` → `ojalgo/direct` |
+| jvm | `QUADRATIC_PROGRAM` | `ojalgo/direct` → `kotlin/direct` |
+| jvm | `SMT_BITVECTOR` | `kotlin/direct` → `z3/direct` |
+| node | `BINARY_PROGRAM` | `kotlin/direct` → `highs/wasm` → `z3/wasm` |
+| node | `CP_GLOBALS` | `kotlin/direct` → `z3/wasm` |
+| node | `LINEAR_INTEGER` | `kotlin/direct` → `highs/wasm` → `z3/wasm` |
+| node | `LINEAR_PROGRAM` | `highs/wasm` → `kotlin/direct` → `z3/wasm` |
+| node | `MIXED_INTEGER_PROGRAM` | `highs/wasm` → `kotlin/direct` → `z3/wasm` |
+| node | `MIXED_INTEGER_QUADRATIC_PROGRAM` | `kotlin/direct` |
+| node | `QUADRATIC_PROGRAM` | `highs/wasm` → `kotlin/direct` |
+| node | `SMT_BITVECTOR` | `kotlin/direct` → `z3/wasm` |
+| native | `BINARY_PROGRAM` | `kotlin/direct` → `z3/native` |
+| native | `CP_GLOBALS` | `kotlin/direct` → `z3/native` |
+| native | `LINEAR_INTEGER` | `kotlin/direct` → `z3/native` |
+| native | `LINEAR_PROGRAM` | `kotlin/direct` → `z3/native` |
+| native | `MIXED_INTEGER_PROGRAM` | `kotlin/direct` → `z3/native` |
+| native | `MIXED_INTEGER_QUADRATIC_PROGRAM` | `kotlin/direct` |
+| native | `QUADRATIC_PROGRAM` | `kotlin/direct` |
+| native | `SMT_BITVECTOR` | `kotlin/direct` → `z3/native` |
+
+Class aggregates (median of row medians and total solved seeds) make the ordering reproducible:
+
+| Platform | ProblemClass | Route | Median ms | Solved seeds |
+|---|---|---|---:|---:|
+| jvm | `BINARY_PROGRAM` | `kotlin/direct` | 2.5 | 30/30 |
+| jvm | `BINARY_PROGRAM` | `ojalgo/direct` | 3.5 | 30/30 |
+| jvm | `BINARY_PROGRAM` | `choco/direct` | 4 | 30/30 |
+| jvm | `BINARY_PROGRAM` | `cp-sat/direct` | 7 | 30/30 |
+| jvm | `BINARY_PROGRAM` | `scip/or-tools` | 7.5 | 30/30 |
+| jvm | `BINARY_PROGRAM` | `highs/or-tools` | 10.5 | 30/30 |
+| jvm | `BINARY_PROGRAM` | `z3/direct` | 27 | 30/30 |
+| jvm | `CP_GLOBALS` | `cp-sat/direct` | 11 | 28/28 |
+| jvm | `CP_GLOBALS` | `choco/direct` | 2 | 23/28 |
+| jvm | `CP_GLOBALS` | `kotlin/direct` | 5.5 | 26/28 |
+| jvm | `CP_GLOBALS` | `z3/direct` | 123.5 | 23/28 |
+| jvm | `CP_GLOBALS` | `scip/or-tools` | 395.5 | 23/28 |
+| jvm | `CP_GLOBALS` | `highs/or-tools` | 901.5 | 25/28 |
+| jvm | `LINEAR_INTEGER` | `kotlin/direct` | 1 | 20/20 |
+| jvm | `LINEAR_INTEGER` | `ojalgo/direct` | 2.5 | 20/20 |
+| jvm | `LINEAR_INTEGER` | `cp-sat/direct` | 7 | 20/20 |
+| jvm | `LINEAR_INTEGER` | `scip/or-tools` | 6.5 | 20/20 |
+| jvm | `LINEAR_INTEGER` | `highs/or-tools` | 10 | 20/20 |
+| jvm | `LINEAR_INTEGER` | `z3/direct` | 27.5 | 20/20 |
+| jvm | `LINEAR_INTEGER` | `choco/direct` | 15004 | 10/20 |
+| jvm | `LINEAR_PROGRAM` | `ojalgo/direct` | 8.5 | 10/10 |
+| jvm | `LINEAR_PROGRAM` | `highs/or-tools` | 9.5 | 10/10 |
+| jvm | `LINEAR_PROGRAM` | `scip/or-tools` | 15 | 10/10 |
+| jvm | `LINEAR_PROGRAM` | `kotlin/direct` | 29 | 10/10 |
+| jvm | `LINEAR_PROGRAM` | `z3/direct` | 12954 | 8/10 |
+| jvm | `MIXED_INTEGER_PROGRAM` | `kotlin/direct` | 8.5 | 20/20 |
+| jvm | `MIXED_INTEGER_PROGRAM` | `scip/or-tools` | 8 | 20/20 |
+| jvm | `MIXED_INTEGER_PROGRAM` | `ojalgo/direct` | 10 | 20/20 |
+| jvm | `MIXED_INTEGER_PROGRAM` | `highs/or-tools` | 16.5 | 20/20 |
+| jvm | `MIXED_INTEGER_PROGRAM` | `z3/direct` | 747 | 15/20 |
+| jvm | `MIXED_INTEGER_QUADRATIC_PROGRAM` | `kotlin/direct` | 672.5 | 20/20 |
+| jvm | `MIXED_INTEGER_QUADRATIC_PROGRAM` | `ojalgo/direct` | 2531.5 | 17/20 |
+| jvm | `QUADRATIC_PROGRAM` | `ojalgo/direct` | 402 | 30/30 |
+| jvm | `QUADRATIC_PROGRAM` | `kotlin/direct` | 1041 | 30/30 |
+| jvm | `SMT_BITVECTOR` | `kotlin/direct` | 0 | 2/2 |
+| jvm | `SMT_BITVECTOR` | `z3/direct` | 5 | 2/2 |
+| node | `BINARY_PROGRAM` | `kotlin/direct` | 7.5 | 30/30 |
+| node | `BINARY_PROGRAM` | `highs/wasm` | 9 | 30/30 |
+| node | `BINARY_PROGRAM` | `z3/wasm` | 102 | 20/30 |
+| node | `CP_GLOBALS` | `kotlin/direct` | 20.5 | 25/28 |
+| node | `CP_GLOBALS` | `z3/wasm` | 550.5 | 23/28 |
+| node | `LINEAR_INTEGER` | `kotlin/direct` | 5.5 | 20/20 |
+| node | `LINEAR_INTEGER` | `highs/wasm` | 7 | 20/20 |
+| node | `LINEAR_INTEGER` | `z3/wasm` | 103 | 20/20 |
+| node | `LINEAR_PROGRAM` | `highs/wasm` | 33 | 10/10 |
+| node | `LINEAR_PROGRAM` | `kotlin/direct` | 77.5 | 10/10 |
+| node | `LINEAR_PROGRAM` | `z3/wasm` | 15426.5 | 5/10 |
+| node | `MIXED_INTEGER_PROGRAM` | `highs/wasm` | 11 | 20/20 |
+| node | `MIXED_INTEGER_PROGRAM` | `kotlin/direct` | 19.5 | 20/20 |
+| node | `MIXED_INTEGER_PROGRAM` | `z3/wasm` | 1203.5 | 15/20 |
+| node | `MIXED_INTEGER_QUADRATIC_PROGRAM` | `kotlin/direct` | 273 | 20/20 |
+| node | `QUADRATIC_PROGRAM` | `highs/wasm` | 281.5 | 30/30 |
+| node | `QUADRATIC_PROGRAM` | `kotlin/direct` | 622.5 | 30/30 |
+| node | `SMT_BITVECTOR` | `kotlin/direct` | 1.5 | 2/2 |
+| node | `SMT_BITVECTOR` | `z3/wasm` | 10 | 2/2 |
+| native | `BINARY_PROGRAM` | `kotlin/direct` | 3 | 30/30 |
+| native | `BINARY_PROGRAM` | `z3/native` | 26.5 | 30/30 |
+| native | `CP_GLOBALS` | `kotlin/direct` | 8 | 26/28 |
+| native | `CP_GLOBALS` | `z3/native` | 126 | 23/28 |
+| native | `LINEAR_INTEGER` | `kotlin/direct` | 2 | 20/20 |
+| native | `LINEAR_INTEGER` | `z3/native` | 31.5 | 20/20 |
+| native | `LINEAR_PROGRAM` | `kotlin/direct` | 75.5 | 10/10 |
+| native | `LINEAR_PROGRAM` | `z3/native` | 12984 | 8/10 |
+| native | `MIXED_INTEGER_PROGRAM` | `kotlin/direct` | 13.5 | 20/20 |
+| native | `MIXED_INTEGER_PROGRAM` | `z3/native` | 750 | 15/20 |
+| native | `MIXED_INTEGER_QUADRATIC_PROGRAM` | `kotlin/direct` | 176.5 | 20/20 |
+| native | `QUADRATIC_PROGRAM` | `kotlin/direct` | 441 | 30/30 |
+| native | `SMT_BITVECTOR` | `kotlin/direct` | 0 | 2/2 |
+| native | `SMT_BITVECTOR` | `z3/native` | 15 | 2/2 |
+
+The global JVM registration order moves ojAlgo before Z3 where their overlapping measured classes justify it;
+CP-SAT, Choco and Kotlin retain their preceding order, and SCIP and HiGHS follow Z3. Node and Native retain their
+global registration orders. These orders cover ties and unmeasured classes; the per-class table determines measured
+preferences. The explicit `RankingPolicy.REGISTRATION_ORDER` policy remains available. Without numeric tolerance,
+floating-point real routes are rejected before scoring, so exact LP, MILP, QP and MIQP models still reach Kotlin.
+Unprovisioned routes need measurements before receiving a new class preference. These are observations on this host
+and catalogue, not a prediction for every instance or a substitute for support and proof checks.

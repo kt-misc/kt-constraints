@@ -94,14 +94,20 @@ MiniZinc's configurations are selected explicitly; there is no substitution of t
 | `HIGHS` | `org.minizinc.mip.highs` |
 | `CBC` | `org.minizinc.mip.coin-bc` |
 
-Default registries list routes fastest first, according to the recorded benchmarks. JVM: CP-SAT, Choco, `kotlin/direct`, Z3, SCIP and HiGHS (60,000 ms backend limit), followed provisionally by ojAlgo, then all five MiniZinc routes when `MINIZINC_EXECUTABLE` is set. JS: `kotlin/direct`, HiGHS Wasm, Node Gecode when that variable is set, then Z3 Wasm; a module that cannot start is left out instead of failing the load. Native: `kotlin/direct`, HiGHS Native, Z3 Native, then the five MiniZinc routes when `MINIZINC_EXECUTABLE` is set. `AutoBackend.load()` keeps that order by default (`RankingPolicy.REGISTRATION_ORDER`): each model goes to the first route that has its capabilities, is available and supports it.
+Default registration order breaks ties and covers unmeasured classes. JVM: CP-SAT, Choco, `kotlin/direct`,
+ojAlgo, Z3, SCIP and HiGHS (60,000 ms backend limit), then the five MiniZinc routes when `MINIZINC_EXECUTABLE` is
+set. JS: `kotlin/direct`, HiGHS Wasm, Node Gecode when that variable is set, then Z3 Wasm; a module that cannot start
+is left out instead of failing the load. Native: `kotlin/direct`, HiGHS Native, Z3 Native, then the five MiniZinc
+routes when `MINIZINC_EXECUTABLE` is set. `AutoBackend.load()` filters capabilities, availability and whole-model
+support, then applies the measured per-class preference described below.
 
-The [quadratic measurements of 2026-12-02](benchmarks.md#quadratic-programs) leave these fixed orders unchanged.
-Kotlin is the first eligible exact QP/MIQP route on each platform. HiGHS Wasm is faster on the measured continuous
-QPs with tolerance consent, but promoting it would also change selection for earlier integer families where Kotlin
-was faster. Native HiGHS was not measured because its library was unavailable; there is no evidence for a promotion
-there. ojAlgo supplies another JVM convex QP/MIQP route with tolerance consent. It is appended after the existing direct
-routes pending benchmarks; their relative order is unchanged.
+The [repeated measurements of 2026-12-02](benchmarks.md#repeated-route-selection-2026-12-02) supersede the earlier
+quadratic ordering decision. The loader uses a recorded order for each measured `ProblemClass`, and registration
+order for ties and unmeasured classes. Unlisted routes follow the measured ones and can still answer during
+fallback. `RankingPolicy.REGISTRATION_ORDER` remains available explicitly. Browser selection retains registration
+order because the JavaScript measurements used Node. Floating-point real routes require
+`SolveOptions.numericTolerance`; exact real models still reach Kotlin without it. Native HiGHS and MiniZinc were
+unavailable in this run, so no new preference is claimed for them.
 
 All Z3 routes translate real products for satisfaction and direct optimization calls. The pinned JVM and Native
 Z3 4.14 optimizer returns `UNKNOWN` even on simple convex squares, while Wasm 5.3.3 solves some quadratic
