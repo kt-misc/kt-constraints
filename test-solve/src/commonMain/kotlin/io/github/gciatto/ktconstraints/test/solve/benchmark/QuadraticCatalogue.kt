@@ -8,7 +8,7 @@ import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import kotlin.random.Random
 
-/** Convex rational QP and MIQP families with optima obtained from planted KKT pairs or separable rounding. */
+/** Convex rational QP and MIQP families with known optima from KKT pairs, rounding or budget DP. */
 object QuadraticCatalogue {
     private const val SEED = 23
     private const val SEED_STRIDE = 7919
@@ -24,11 +24,12 @@ object QuadraticCatalogue {
             { leastSquares(8 * scale, seed) },
             { portfolio(8 * scale, seed) },
             { smallMiqp(scale + 1, seed) },
+            { integerLots(8 + 2 * scale, seed) },
         )
     }
 
     /** Every family varies with the seed. */
-    val SEEDED: Set<String> = setOf("qp-planted", "least-squares", "portfolio", "miqp-small")
+    val SEEDED: Set<String> = setOf("qp-planted", "least-squares", "portfolio", "miqp-small", "integer-lots")
 
     /**
      * Positive-definite QP: a diagonal plus rank-one quadratic centred at x*, with positive linear costs on the
@@ -142,6 +143,50 @@ object QuadraticCatalogue {
                 )
             }
         return instance("miqp-small", n + 1, model, optimum)
+    }
+
+    /**
+     * Integer lots in 0..3 sharing a budget of [n] lots, plus a continuous square minimized at 1/3.
+     * Seeded weighted distances to quarter-integer centres are scaled by 16, so a budget-indexed integer DP
+     * computes the exact optimum in O(n squared) time independently of a solver. The coupling prevents rounding
+     * each coordinate independently; all prefixes of the budget participate in the oracle.
+     */
+    fun integerLots(
+        n: Int,
+        seed: Int = 0,
+    ): BenchmarkInstance {
+        require(n > 0 && seed >= 0)
+        val random = Random(SEED + 137 * n + SEED_STRIDE * seed)
+        val weights = List(n) { random.nextInt(1, 6) }
+        val centres = List(n) { 1 + 2 * random.nextInt(6) }
+        val budget = n
+        var best = List<Long?>(budget + 1) { if (it == 0) 0L else null }
+        for (i in 0 until n) {
+            best =
+                List(budget + 1) { room ->
+                    (0..minOf(3, room))
+                        .mapNotNull { lots ->
+                            best[room - lots]?.let { previous ->
+                                val distance = 4L * lots - centres[i]
+                                previous + weights[i] * distance * distance
+                            }
+                        }.minOrNull()
+                }
+        }
+        val optimum = Rational.of(requireNotNull(best[budget]), 16) + offset(seed)
+        val model =
+            ConstraintModel.of {
+                val x = List(n) { IntToReal(intVar("lot$it", 0..3)) }
+                val y = realVar("cash")
+                add(y ge 0)
+                add(y le 1)
+                add(sum(x) eq n)
+                minimize(
+                    sum(x.mapIndexed { i, v -> (v - Rational.of(centres[i], 4)).square() * Rational.of(weights[i]) }) +
+                        (y - Rational.of(1, 3)).square() + offset(seed),
+                )
+            }
+        return instance("integer-lots", n + 1, model, optimum)
     }
 
     private fun point(

@@ -78,7 +78,39 @@ class QuadraticCatalogueSpec :
                     }
                 values.minOrNull() shouldBe instance.expectedRealObjective
             }
-            for (family in 0..3) {
+            for (n in listOf(2, 3, 5)) {
+                test("quadratic-catalogue/coupled-lots-exhaustive-$n-seed-$seed") {
+                    val instance = QuadraticCatalogue.integerLots(n, seed)
+                    val program = QuadraticProgram.of(instance.model)
+                    program.isConvex shouldBe true
+                    val objective = requireNotNull(program.objective)
+                    program.columns.size shouldBe n + 1
+                    program.columns.take(n).forEach { column ->
+                        column.integer shouldBe true
+                        column.lower shouldBe Rational.ZERO
+                        column.upper shouldBe Rational.of(3)
+                    }
+                    val continuous = program.columns.lastIndex
+                    val curvature = objective.hessian.getValue(continuous to continuous)
+                    (curvature > Rational.ZERO) shouldBe true
+                    objective.terms.getValue(continuous) + curvature * Rational.of(1, 3) shouldBe Rational.ZERO
+                    objective.hessian.keys.any { it.first != it.second && continuous in listOf(it.first, it.second) } shouldBe false
+                    val points =
+                        (0 until n)
+                            .fold(listOf(emptyList<Rational>())) { prefixes, _ ->
+                                prefixes.flatMap { prefix -> (0..3).map { prefix + Rational.of(it) } }
+                            }.map { it + Rational.of(1, 3) }
+                    val feasible =
+                        points.filter { point ->
+                            program.rows.all { row ->
+                                val activity = row.terms.entries.fold(Rational.ZERO) { sum, (i, c) -> sum + c * point[i] }
+                                if (row.relation == LinearRelation.EQUAL) activity == row.rhs else activity <= row.rhs
+                            }
+                        }
+                    feasible.minOf { objective.evaluate(it) } shouldBe instance.expectedRealObjective
+                }
+            }
+            for (family in 0..4) {
                 test("quadratic-catalogue/kotlin-direct-family-$family-seed-$seed") {
                     val instance = QuadraticCatalogue.builders(1, seed)[family]()
                     val result = KotlinBackend().createSolver().use { it.solve(instance.model, SolveOptions(timeoutMillis = 10_000)) }

@@ -71,6 +71,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest>().co
             "",
             "_SCALES",
             "_SEEDS",
+            "_REPEATS",
             "_TIMEOUT",
             "_FAMILIES",
             "_ROUTES",

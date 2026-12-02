@@ -5,3 +5,6 @@ package io.github.gciatto.ktconstraints.solve.auto
  * shared `nativeMain` in `:test-solve` fails metadata compilation on a KLIB name clash with Kotest's xmlutil `core`.
  */
 internal expect fun benchmarkEnvironment(name: String): String?
+
+/** Whether the JS runner is discovering tests rather than executing the recorded run. */
+internal expect fun benchmarkDiscovery(): Boolean

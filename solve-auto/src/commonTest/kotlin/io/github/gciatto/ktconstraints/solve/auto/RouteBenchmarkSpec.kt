@@ -22,22 +22,26 @@ import kotlin.time.TimeSource
 /**
  * Every bundled route of this platform on the seeded catalogue, as evidence for the order of backend
  * selection; skipped unless `KT_CONSTRAINTS_ROUTE_BENCHMARK` is set. After a warm-up, prints one
- * `ROUTE,platform,family,class,scale,size,variables,constraints,route,rank,solved,seeds,median_ms,min_ms,max_ms` row
- * per instance and eligible route, where `rank` is the route's position in the order `AutoBackend.load()` tries
- * them and unsolved seeds count as the timeout. `_SCALES` (default `1 2 3`), `_SEEDS` (default 3),
+ * `ROUTE,platform,family,class,scale,size,variables,constraints,route,rank,solved,seeds,median_ms,min_ms,max_ms,repeats` row
+ * per family, scale and eligible route, where `rank` is its position in the eligible registration order
+ * (before class preferences) and unsolved seeds count as the timeout. `_SCALES` (default `1 2 3`), `_SEEDS` (default 3),
  * `_TIMEOUT` (milliseconds, default 10000), `_FAMILIES` (`catalogue`, `linear`, `quadratic`, or a combination)
- * and `_ROUTES` (route ids, default all) size the run. A wrong
- * proof fails the run; floating-point routes' real optima are compared within a relative 1e-4.
+ * and `_ROUTES` (route ids, default all) size the run. `_REPEATS` (default 1) solves each seed on fresh
+ * solvers and takes its median; a seed is solved only when every repeat answers (the first unanswered repeat ends it). A wrong
+ * proof fails the run; JS test discovery skips the opt-in benchmark so only the recorded run solves it.
+ * Floating-point routes' real optima are compared within a relative 1e-4.
  */
 class RouteBenchmarkSpec :
     FunSpec({
-        val enabled = benchmarkEnvironment("KT_CONSTRAINTS_ROUTE_BENCHMARK") != null
+        val enabled = benchmarkEnvironment("KT_CONSTRAINTS_ROUTE_BENCHMARK") != null && !benchmarkDiscovery()
         val scales =
             (benchmarkEnvironment("KT_CONSTRAINTS_ROUTE_BENCHMARK_SCALES") ?: "1 2 3")
                 .split(' ', ',')
                 .filter { it.isNotBlank() }
                 .map { it.toInt() }
         val seeds = benchmarkEnvironment("KT_CONSTRAINTS_ROUTE_BENCHMARK_SEEDS")?.toInt() ?: 3
+        val repeats = benchmarkEnvironment("KT_CONSTRAINTS_ROUTE_BENCHMARK_REPEATS")?.toInt() ?: 1
+        require(seeds > 0 && repeats > 0 && scales.all { it > 0 })
         val timeout = benchmarkEnvironment("KT_CONSTRAINTS_ROUTE_BENCHMARK_TIMEOUT")?.toLong() ?: 10_000L
         // CP/SAT and LP/MILP families by default; `quadratic` opts into QP/MIQP families.
         val families = benchmarkEnvironment("KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES") ?: "catalogue linear"
@@ -78,7 +82,7 @@ class RouteBenchmarkSpec :
                             val ranked = selection.candidates.map { it.backend.descriptor.id }
                             val features = selection.features
                             for (route in routes(first)) {
-                                val millis = distinct.map { measure(route, it, options) }
+                                val millis = distinct.map { instance -> repeatedMeasurement(repeats) { measure(route, instance, options) } }
                                 val sorted = millis.map { if (it < 0) timeout else it }.sorted()
                                 val rank = ranked.indexOf(route.descriptor.id)
                                 println(
@@ -98,6 +102,7 @@ class RouteBenchmarkSpec :
                                         sorted[sorted.size / 2],
                                         sorted.first(),
                                         sorted.last(),
+                                        repeats,
                                     ).joinToString(","),
                                 )
                             }
@@ -164,3 +169,16 @@ private suspend fun measure(
 
 /** How far past its timeout a route may run before the benchmark reports it. */
 private const val OVERRUN_MILLIS = 2_000L
+
+/** Median of fresh solves; every repeat must answer, so the first unanswered one stops the seed as unsolved. */
+internal suspend fun repeatedMeasurement(
+    repeats: Int,
+    measure: suspend () -> Long,
+): Long {
+    require(repeats > 0)
+    val times = mutableListOf<Long>()
+    repeat(repeats) { times += measure().takeIf { it >= 0 } ?: return -1 }
+    val sorted = times.sorted()
+    val middle = sorted.size / 2
+    return if (sorted.size % 2 == 1) sorted[middle] else sorted[middle - 1] + (sorted[middle] - sorted[middle - 1]) / 2
+}
