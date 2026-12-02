@@ -65,8 +65,16 @@ tasks.register<JavaExec>("jvmBenchmark") {
 // Kotlin/JS test runners do not inherit arbitrary variables; forward the opt-in route benchmark settings and the
 // MiniZinc executable that registers the Node CLI route.
 tasks.withType<org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest>().configureEach {
-    (listOf("", "_SCALES", "_SEEDS", "_TIMEOUT").map { "KT_CONSTRAINTS_ROUTE_BENCHMARK$it" } + "MINIZINC_EXECUTABLE")
-        .forEach { name -> providers.environmentVariable(name).orNull?.let { environment(name, it) } }
+    (
+        listOf(
+            "",
+            "_SCALES",
+            "_SEEDS",
+            "_TIMEOUT",
+            "_FAMILIES",
+            "_ROUTES",
+        ).map { "KT_CONSTRAINTS_ROUTE_BENCHMARK$it" } + "MINIZINC_EXECUTABLE"
+    ).forEach { name -> providers.environmentVariable(name).orNull?.let { environment(name, it) } }
 }
 
 // Release test binaries measure what users get: `./gradlew :solve-auto:linkReleaseTestLinuxX64`, then run

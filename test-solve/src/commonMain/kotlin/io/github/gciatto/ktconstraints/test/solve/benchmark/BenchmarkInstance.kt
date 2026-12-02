@@ -16,7 +16,7 @@ class BenchmarkInstance(
     val expectedStatus: SolveStatus,
     /** Known optimum, for optimization instances. */
     val expectedObjective: BigInteger? = null,
-    /** Known optimum of a real objective, for linear and mixed-integer programs. */
+    /** Known optimum of a real objective, including linear, quadratic and mixed-integer programs. */
     val expectedRealObjective: Rational? = null,
 ) {
     override fun toString(): String = "$family-$size"

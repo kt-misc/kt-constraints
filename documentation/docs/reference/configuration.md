@@ -70,7 +70,7 @@ Native Z3 loads one library per process; changing paths after loading is rejecte
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK` | Opt in to the `:solve-auto` cross-platform route catalogue |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_SCALES` | Scales, default `1 2 3` |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_SEEDS` | Seed count, default 3 |
-| `KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES`, `KT_CONSTRAINTS_ROUTE_BENCHMARK_ROUTES` | Family filter (`catalogue linear` by default) and optional route-ID filter |
+| `KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES`, `KT_CONSTRAINTS_ROUTE_BENCHMARK_ROUTES` | Family filter (`catalogue linear` by default; `quadratic` for QP/MIQP) and optional route-ID filter |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_TIMEOUT` | Milliseconds, default 10000 |
 
 See [Benchmarks](benchmarks.md) for measured phases and observations.
