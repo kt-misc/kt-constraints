@@ -117,26 +117,47 @@ internal class BranchAndBound(
         node: Node,
         score: Map<Int, Rational>,
         best: Incumbent?,
-    ): SearchExpansion {
+    ): SearchExpansion =
+        when (val result = step(node, score, best, feasibility = false, parallel = true)) {
+            NodeStep.Pruned -> SearchExpansion()
+            NodeStep.Unbounded -> SearchExpansion(unbounded = true)
+            is NodeStep.Leaf -> SearchExpansion(incumbent = result.incumbent)
+            is NodeStep.Branch -> SearchExpansion(result.children, result.incumbent)
+        }
+
+    /** Prunes and solves one node; pool ownership remains with the sequential or parallel caller. */
+    private fun step(
+        node: Node,
+        score: Map<Int, Rational>,
+        best: Incumbent?,
+        feasibility: Boolean,
+        parallel: Boolean,
+    ): NodeStep {
         if (stopped()) throw SimplexStopped()
-        if (best != null && node.bound?.let { it <= best.score } == true) return SearchExpansion()
+        if (best != null && node.bound?.let { it <= best.score } == true) return NodeStep.Pruned
         nodes++
         node.restoreWarmStart(relaxation)
-        val result = relaxation.solve(score, node.tightenings, false)
-        if (result == Relaxation.Result.Infeasible) return SearchExpansion()
+        val result = relaxation.solve(score, node.tightenings, feasibility)
+        if (result == Relaxation.Result.Infeasible) return NodeStep.Pruned
         if (result == Relaxation.Result.Unbounded) {
-            val feasible = search(emptyMap(), node.tightenings, stopAtFirst = true) != Outcome.Infeasible
-            return SearchExpansion(unbounded = feasible)
+            // A rational recession ray preserves integrality after scaling, provided an integer point exists.
+            return if (feasibility || search(emptyMap(), node.tightenings, stopAtFirst = true) != Outcome.Infeasible) {
+                NodeStep.Unbounded
+            } else {
+                NodeStep.Pruned
+            }
         }
         val bound = (result as Relaxation.Result.Optimal).bound
-        node.branch?.let { learn(it, requireNotNull(node.bound), bound) }
-        if (best != null && bound <= best.score) return SearchExpansion()
-        val branching = branching() ?: return SearchExpansion(incumbent = Incumbent(relaxation.values(), bound))
-        return SearchExpansion(children(node, branching, bound, parallel = true), rounded(score, false))
+        if (!feasibility && !parallel && node.tightenings.isEmpty()) rootBound = bound
+        if (!feasibility) node.branch?.let { learn(it, requireNotNull(node.bound), bound) }
+        if (best != null && bound <= best.score) return NodeStep.Pruned
+        val branching = branching() ?: return NodeStep.Leaf(Incumbent(relaxation.values(), bound))
+        // Capture children before rounding, retaining the parent's relaxation hint.
+        val children = children(node, branching, bound, parallel)
+        return NodeStep.Branch(children, rounded(score, feasibility))
     }
 
     /** Explores one tree, optionally stopping at the first integer-feasible point. */
-    @Suppress("CyclomaticComplexMethod", "LongMethod") // One loop owns node selection, pruning and branching.
     private fun search(
         score: Map<Int, Rational>,
         root: List<Relaxation.Tightening>,
@@ -149,43 +170,31 @@ internal class BranchAndBound(
 
         /** Records an incumbent without disturbing the outer optimization during feasibility search. */
         fun improve(found: Incumbent) {
+            if (best?.let { found.score > it.score } == false) return
             best = found
             if (!stopAtFirst) incumbent = found
         }
         while (open.isNotEmpty()) {
             if (stopped()) throw SimplexStopped()
-            // shortcut: best-bound selection scans the open list; upgrade to a heap if trees reach many thousands of nodes.
-            val node = if (plunge) open.removeLast() else open.removeAt(open.indices.maxBy { requireNotNull(open[it].bound) })
+            val node = if (plunge) open.removeLast() else open.removeBestBound()
             if (!stopAtFirst) current = node
             plunge = false
-            val incumbentScore = best?.score
-            if (incumbentScore != null && node.bound != null && node.bound <= incumbentScore) continue
-            nodes++
-            node.restoreWarmStart(relaxation)
-            val result = relaxation.solve(score, node.tightenings, stopAtFirst)
-            if (result == Relaxation.Result.Infeasible) continue
-            if (result == Relaxation.Result.Unbounded) {
-                // A rational recession ray preserves integrality after scaling, provided an integer point exists.
-                if (stopAtFirst || search(emptyMap(), node.tightenings, stopAtFirst = true) != Outcome.Infeasible) return Outcome.Unbounded
-                continue
+            when (val result = step(node, score, best, stopAtFirst, parallel = false)) {
+                NodeStep.Pruned -> Unit
+                NodeStep.Unbounded -> return Outcome.Unbounded
+                is NodeStep.Leaf -> {
+                    improve(result.incumbent)
+                    if (stopAtFirst) return Outcome.Optimal(result.incumbent)
+                }
+                is NodeStep.Branch -> {
+                    result.incumbent?.let { found ->
+                        improve(found)
+                        if (stopAtFirst) return Outcome.Optimal(found)
+                    }
+                    open.addAll(result.children)
+                    plunge = true
+                }
             }
-            val bound = (result as Relaxation.Result.Optimal).bound
-            if (!stopAtFirst && node.tightenings.isEmpty()) rootBound = bound
-            if (!stopAtFirst) node.branch?.let { learn(it, requireNotNull(node.bound), bound) }
-            if (incumbentScore != null && bound <= incumbentScore) continue
-            val branching = branching()
-            if (branching == null) {
-                val found = Incumbent(relaxation.values(), bound)
-                improve(found)
-                if (stopAtFirst) return Outcome.Optimal(found)
-                continue
-            }
-            rounded(score, stopAtFirst)?.let { found ->
-                if (best?.let { found.score > it.score } != false) improve(found)
-                if (stopAtFirst) return Outcome.Optimal(found)
-            }
-            open.addAll(children(node, branching, bound))
-            plunge = true
         }
         if (!stopAtFirst) current = null
         return best?.let { Outcome.Optimal(it) } ?: Outcome.Infeasible

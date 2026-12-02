@@ -81,8 +81,7 @@ internal class ParallelSearch(
         for (index in tasks.indices) {
             if (index in active) continue
             while (open.isNotEmpty()) {
-                // shortcut: the best-bound pool is scanned; replace with a heap when large-tree measurements justify it.
-                val node = open.removeAt(open.indices.maxBy { open[it].bound ?: DeltaRational.ZERO })
+                val node = open.removeBestBound()
                 if (best?.let { incumbent -> node.bound?.let { it <= incumbent.score } } == true) continue
                 active[index] = node
                 publish(open.toList() + active.values, best)
