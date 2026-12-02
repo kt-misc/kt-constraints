@@ -24,11 +24,10 @@ class GaussianEliminationSpec :
                 val matrix = RationalMatrix.of(case.rows, case.columns, case.entries.map { Rational.of(it, 7) })
                 val rhs = case.rhs.map { Rational.of(it, 11) }
                 val result = GaussianElimination.solve(matrix, rhs)
-                result.rank shouldBe case.rank
                 (result.particular != null) shouldBe case.consistent
-                result.particular?.let { matrix * it shouldBe rhs }
-                result.rank + result.nullSpace.size shouldBe case.columns
-                result.nullSpace.forEach { matrix * it shouldBe List(case.rows) { Rational.ZERO } }
+                result.particular?.let { product(matrix, it) shouldBe rhs }
+                result.nullSpace.size shouldBe case.columns - case.rank
+                result.nullSpace.forEach { product(matrix, it) shouldBe List(case.rows) { Rational.ZERO } }
                 // A basis must be independent, not merely a list of vectors in the kernel.
                 val basis =
                     RationalMatrix.of(
@@ -36,11 +35,14 @@ class GaussianEliminationSpec :
                         result.nullSpace.size,
                         (0 until case.columns).flatMap { i -> result.nullSpace.map { it[i] } },
                     )
-                GaussianElimination.solve(basis, List(case.columns) { Rational.ZERO }).rank shouldBe result.nullSpace.size
+                GaussianElimination.solve(basis, List(case.columns) { Rational.ZERO }).nullSpace shouldBe emptyList()
             }
         }
         test("gaussian/right-hand-side-dimensions-are-checked") {
-            shouldThrow<IllegalArgumentException> { GaussianElimination.solve(RationalMatrix.identity(2), emptyList()) }
+            shouldThrow<IllegalArgumentException> {
+                val matrix = RationalMatrix.of(2, 2, listOf(Rational.ONE, Rational.ZERO, Rational.ZERO, Rational.ONE))
+                GaussianElimination.solve(matrix, emptyList())
+            }
         }
         test("gaussian/arithmetic-exceeds-machine-integers-exactly") {
             val large = Rational.parse("100000000000000000000000000000000000001")
@@ -59,3 +61,9 @@ private data class SystemCase(
     val rank: Int,
     val consistent: Boolean,
 )
+
+/** Independently checks solution evidence against the original matrix entries. */
+private fun product(
+    matrix: RationalMatrix,
+    vector: List<Rational>,
+): List<Rational> = List(matrix.rows) { i -> (0 until matrix.columns).fold(Rational.ZERO) { sum, j -> sum + matrix[i, j] * vector[j] } }

@@ -18,7 +18,7 @@ class ActiveSetQpSolverSpec :
             point: List<Rational>? = null,
         ) {
             val program = QuadraticProgram.of(model)
-            val result = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
+            val result = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Optimal>()
             result.objective shouldBe value
             if (point != null) result.x shouldBe point
             QuadraticCertificates.optimal(program, result.x, result.certificate.lambda, result.certificate.mu) shouldBe true
@@ -32,7 +32,7 @@ class ActiveSetQpSolverSpec :
                         minimize((x - 1).square())
                     },
                 )
-            ActiveSetQpSolver.solve(program, iterationBudget = 0) shouldBe QpResult.Unknown
+            ActiveSetQpSolver(program).solve(iterationBudget = 0) shouldBe QpResult.Unknown
         }
         repeat(36) { seed ->
             test("active-set-qp/seeded-convex-differential/$seed") {
@@ -66,7 +66,7 @@ class ActiveSetQpSolverSpec :
                     }
                 val program = QuadraticProgram.of(model)
                 val expected = ReferenceQpSolver.solve(program)
-                val actual = ActiveSetQpSolver.solve(program)
+                val actual = ActiveSetQpSolver(program).solve()
                 when (expected) {
                     is QpResult.Optimal -> {
                         actual.shouldBeInstanceOf<QpResult.Optimal>().objective shouldBe expected.objective
@@ -91,7 +91,7 @@ class ActiveSetQpSolverSpec :
                         minimize(xs.map { it.square() }.reduce { a, b -> a + b })
                     },
                 )
-            val result = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
+            val result = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Optimal>()
             result.objective shouldBe Rational.of(27)
             QuadraticCertificates.optimal(program, result.x, result.certificate.lambda, result.certificate.mu) shouldBe true
         }
@@ -246,7 +246,7 @@ class ActiveSetQpSolverSpec :
                         minimize(x.square() - y * 2)
                     },
                 )
-            val result = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Unbounded>()
+            val result = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Unbounded>()
             QuadraticCertificates.unbounded(program, result.x, result.r) shouldBe true
         }
         test("active-set-qp/contradictory-rows-return-verified-farkas-evidence") {
@@ -259,7 +259,7 @@ class ActiveSetQpSolverSpec :
                         minimize(x.square())
                     },
                 )
-            val result = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Infeasible>()
+            val result = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Infeasible>()
             QuadraticCertificates.infeasible(program, result.lambda, result.mu) shouldBe true
         }
         test("active-set-qp/reject-nonconvex-integer-and-strict-programs") {
@@ -279,7 +279,7 @@ class ActiveSetQpSolverSpec :
                         minimize(x.square())
                     },
                 )
-            models.forEach { shouldThrow<IllegalArgumentException> { ActiveSetQpSolver.solve(QuadraticProgram.of(it)) } }
+            models.forEach { shouldThrow<IllegalArgumentException> { ActiveSetQpSolver(QuadraticProgram.of(it)).solve() } }
         }
         test("active-set-qp/oversized-active-set-search-is-certified") {
             val program =
@@ -290,6 +290,6 @@ class ActiveSetQpSolverSpec :
                         minimize(x.square())
                     },
                 )
-            ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
+            ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Optimal>()
         }
     })

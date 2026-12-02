@@ -23,7 +23,7 @@ class VerifiedQpSolverSpec :
                     },
                 )
             val problem = QuadraticProblem(program)
-            val expected = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
+            val expected = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Optimal>()
             VerifiedQpSolver.reconstruct(program, problem, listOf(0)) shouldBe expected
             for (guess in listOf(emptyList(), listOf(1), listOf(-1), listOf(2), listOf(0, 0))) {
                 VerifiedQpSolver.reconstruct(program, problem, guess) shouldBe null
@@ -50,7 +50,7 @@ class VerifiedQpSolverSpec :
                             minimize((x - Rational.of(1, 3)).square() + y.square() * weight)
                         },
                     )
-                val exact = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
+                val exact = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Optimal>()
                 val result = VerifiedQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
                 result.objective shouldBe exact.objective
                 QuadraticCertificates.optimal(program, result.x, result.certificate.lambda, result.certificate.mu) shouldBe true
@@ -68,7 +68,7 @@ class VerifiedQpSolverSpec :
                             minimize((x - Rational.of(1, 3)).square() * scale)
                         },
                     )
-                val expected = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
+                val expected = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Optimal>()
                 val result = VerifiedQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
                 result.objective shouldBe expected.objective
                 QuadraticCertificates.optimal(program, result.x, result.certificate.lambda, result.certificate.mu) shouldBe true
@@ -96,7 +96,7 @@ class VerifiedQpSolverSpec :
                             )
                         },
                     )
-                val exact = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
+                val exact = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Optimal>()
                 val result = VerifiedQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
                 result.objective shouldBe exact.objective
                 QuadraticCertificates.optimal(program, result.x, result.certificate.lambda, result.certificate.mu) shouldBe true

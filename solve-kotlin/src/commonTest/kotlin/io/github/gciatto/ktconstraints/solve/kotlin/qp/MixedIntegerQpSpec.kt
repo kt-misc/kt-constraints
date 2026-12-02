@@ -109,7 +109,7 @@ class MixedIntegerQpSpec :
                     (0..3)
                         .flatMap { x ->
                             (0..3).map { y ->
-                                ActiveSetQpSolver.solve(QuadraticProgram.of(model(x, y))).shouldBeInstanceOf<QpResult.Optimal>().objective
+                                ActiveSetQpSolver(QuadraticProgram.of(model(x, y))).solve().shouldBeInstanceOf<QpResult.Optimal>().objective
                             }
                         }.min()
                 val result = search(model()).maximize().shouldBeInstanceOf<BranchAndBound.Outcome.Optimal>()

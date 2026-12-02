@@ -47,6 +47,6 @@ internal object GaussianElimination {
                     }
                 }
             }
-        return LinearSystemSolution(particular, pivots.size, nullSpace)
+        return LinearSystemSolution(particular, nullSpace)
     }
 }

@@ -34,7 +34,7 @@ class QpWarmStartSpec :
                         },
                     )
                 val problem = QuadraticProblem(program)
-                val cold = ActiveSetQpSolver.solve(program).shouldBeInstanceOf<QpResult.Optimal>()
+                val cold = ActiveSetQpSolver(program).solve().shouldBeInstanceOf<QpResult.Optimal>()
                 val hints =
                     listOf(
                         QpWarmStart(cold.x, problem.inequalities),
@@ -43,7 +43,7 @@ class QpWarmStartSpec :
                         QpWarmStart(active = problem.inequalities + problem.inequalities),
                     )
                 hints.forEach { hint ->
-                    val warm = ActiveSetQpSolver.solve(program, warmStart = hint).shouldBeInstanceOf<QpResult.Optimal>()
+                    val warm = ActiveSetQpSolver(program).solve(warmStart = hint).shouldBeInstanceOf<QpResult.Optimal>()
                     warm.objective shouldBe cold.objective
                     QuadraticCertificates.optimal(program, warm.x, warm.certificate.lambda, warm.certificate.mu) shouldBe true
                 }
@@ -95,8 +95,8 @@ class QpWarmStartSpec :
             parent.solve()
             for (upper in listOf(1, -1)) {
                 val problem = QuadraticProblem(program, mapOf(0 to (null to Rational.of(upper))))
-                val cold = ActiveSetQpSolver.solve(program, problem = problem)
-                val warm = ActiveSetQpSolver.solve(program, problem = problem, warmStart = parent.warmStart)
+                val cold = ActiveSetQpSolver(program, problem = problem).solve()
+                val warm = ActiveSetQpSolver(program, problem = problem).solve(warmStart = parent.warmStart)
                 when (cold) {
                     is QpResult.Optimal -> warm.shouldBeInstanceOf<QpResult.Optimal>().objective shouldBe cold.objective
                     is QpResult.Infeasible -> {

@@ -187,19 +187,4 @@ internal class ActiveSetQpSolver(
         left: List<Rational>,
         right: List<Rational>,
     ): Rational = left.indices.fold(Rational.ZERO) { sum, i -> sum + left[i] * right[i] }
-
-    /** Exact continuous-relaxation entry point. */
-    companion object {
-        /** Rejects unsupported programs and returns unknown when [iterationBudget] iterations are exhausted. */
-        fun solve(
-            program: QuadraticProgram,
-            iterationBudget: Int = 10_000,
-            problem: QuadraticProblem = QuadraticProblem(program),
-            stopped: () -> Boolean = { false },
-            warmStart: QpWarmStart? = null,
-        ): QpResult {
-            require(iterationBudget >= 0) { "Iteration budget must be nonnegative" }
-            return ActiveSetQpSolver(program, problem, stopped).solve(iterationBudget, warmStart)
-        }
-    }
 }

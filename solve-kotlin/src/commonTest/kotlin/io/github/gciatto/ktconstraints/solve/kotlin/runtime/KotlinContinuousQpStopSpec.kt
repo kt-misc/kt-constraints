@@ -86,7 +86,7 @@ class KotlinContinuousQpStopSpec :
                     },
                 )
             var exactPolls = 0
-            shouldThrow<SimplexStopped> { ActiveSetQpSolver.solve(program, stopped = { ++exactPolls > 2 }) }
+            shouldThrow<SimplexStopped> { ActiveSetQpSolver(program, stopped = { ++exactPolls > 2 }).solve() }
             var floatingPolls = 0
             shouldThrow<SimplexStopped> { VerifiedQpSolver.solve(program, stopped = { ++floatingPolls > 2 }) }
         }
