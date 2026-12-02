@@ -22,8 +22,11 @@ then completion, rather than live improvements from HiGHS.
 Real models require explicit `SolveOptions.numericTolerance`. Without it they are rejected, including during
 automatic selection. Integer-only programs can run without this consent and must satisfy their rows exactly
 after decoding. Strict real inequalities are rejected. Numerical bounds and proof statuses come from HiGHS;
-these routes do not return rational proof certificates. See [solve LP and MILP models](../../how-to/linear-programs.md)
-for exact examples, tolerance consent and result interpretation.
+these routes do not return rational proof certificates. Any other engine status (not optimal, infeasible,
+unbounded, time limit or interrupt) yields `FEASIBLE` with `SOLVER_FAILURE` when the incumbent passes the exact
+row check, and `UNKNOWN` otherwise; it never claims optimality. See
+[solve LP and MILP models](../../how-to/linear-programs.md) for exact examples, tolerance consent and result
+interpretation.
 
 ## Runtime and limits
 

@@ -26,6 +26,8 @@ certificates. Only `OPTIMAL` and `DISTINCT` engine states establish optimality; 
 `SolveOptions.timeoutMillis` sets both ojAlgo time limits in milliseconds. A zero budget returns
 `UNKNOWN` with `TIMEOUT` before execution. Cancellation interrupts the solve thread and ojAlgo's
 branch-and-bound worker futures; the worker owns and disposes its model.
+Results go through the same floating-point stream as HiGHS, including its handling of other engine
+statuses: see [HiGHS](highs.md).
 
 The JVM default bundle registers ojAlgo after Kotlin and before Z3. In the
 [repeated route benchmarks](../../reference/benchmarks.md#repeated-route-selection-2026-12-02) it is the fastest

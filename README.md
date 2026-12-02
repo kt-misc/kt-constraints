@@ -1,15 +1,16 @@
 # Kt-Constraints
 
 **One typed constraint model for Kotlin, Java, TypeScript and C, solved by Z3, CP-SAT, Choco, SCIP, HiGHS,
-MiniZinc or a pure-Kotlin engine on the JVM, Node, the browser and native targets, with exact model arithmetic.**
+ojAlgo, MiniZinc or a pure-Kotlin engine on the JVM, Node, the browser and native targets, with exact model arithmetic.**
 
 [![CI](https://github.com/kt-misc/kt-constraints/actions/workflows/ci.yml/badge.svg)](https://github.com/kt-misc/kt-constraints/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-7F52FF.svg)
 [![Release](https://img.shields.io/github/v/release/kt-misc/kt-constraints)](https://github.com/kt-misc/kt-constraints/releases)
 
-Kt-Constraints is a Kotlin Multiplatform library for constraint programming, SMT and linear/mixed-integer programming
-(LP/MILP). You describe a problem once, as an immutable, solver-independent model. The library hands it to a solver
+Kt-Constraints is a Kotlin Multiplatform library for constraint programming, SMT, linear/mixed-integer programming
+(LP/MILP) and convex quadratic programming (QP/MIQP). You describe a problem once, as an immutable,
+solver-independent model. The library hands it to a solver
 suited to the problem and platform, and reports which solver answered and what it actually proved.
 
 **[Documentation](https://kt-misc.github.io/kt-constraints/)**: tutorials for each language, a cookbook of classic
@@ -78,9 +79,10 @@ Every ✅ means that CI runs the real engine there and fails if it is missing or
 | OR-Tools CP-SAT (`cp-sat/direct`) | ✅ | | | | Combinatorial optimization with native globals |
 | Choco (`choco/direct`) | ✅ | | | | Classic CP with reified globals; a propagating constraint store |
 | SCIP, HiGHS via OR-Tools (`scip/or-tools`, `highs/or-tools`) | ✅ | | | | Integer models and LP/MILP; real models require explicit numeric tolerance |
-| HiGHS (`highs/wasm`, `highs/native`) | | ✅ | | ✅ Linux x64 | LP/MILP through Wasm or the C API; real models require explicit numeric tolerance |
+| HiGHS (`highs/wasm`, `highs/native`) | | ✅ | | ✅ Linux x64 | LP/MILP and convex QP through Wasm or the C API; real models require explicit numeric tolerance |
+| ojAlgo (`ojalgo/direct`) | ✅ | | | | LP/MILP and convex QP/MIQP in pure Java; real models require explicit numeric tolerance |
 | MiniZinc: Gecode, Chuffed, CP-SAT, HiGHS, CBC (`*/minizinc`) | ✅ | ✅ Gecode | ✅ Chuffed | | Any solver with a MiniZinc configuration |
-| Pure Kotlin (`kotlin/direct`) | ✅ | ✅ | ✅ | ✅ | CDCL SAT, exact finite circuits, rational linear feasibility and exact LP/MILP |
+| Pure Kotlin (`kotlin/direct`) | ✅ | ✅ | ✅ | ✅ | CDCL SAT, exact finite circuits, rational linear feasibility, exact LP/MILP and convex QP/MIQP |
 
 The JVM solvers are tested on Linux, macOS and Windows, and Z3 Native on Linux, macOS and Windows. The JVM solvers
 need no separate installation, because their native libraries come with their Maven dependencies. The MiniZinc
@@ -112,8 +114,19 @@ Linear and mixed-integer programs with real objectives (scale 16 of the linear f
 | Knapsack, rational profits | 15 | timeout | 7 | 18 | 53 | 12 | 34 | 16 |
 | Facility location, 666 columns | 223 | timeout | 33 | 58 | 340 | 68 | 283 | 49 |
 
-The pure-Kotlin solver answers exactly; SCIP and HiGHS work in floating point and take part only when a numeric
-tolerance is given.
+Convex quadratic programs, recorded on 2026-12-02 (5 seeds × 3 runs, 30 s timeout; JVM scale 16, Node scale 12):
+
+| Family | JVM Kotlin | JVM ojAlgo | Node Kotlin | Node HiGHS Wasm |
+|---|---:|---:|---:|---:|
+| Planted QP | 1317 | 375 | 1096 | 302 |
+| Least squares | 7035 | 3354 | 5920 | 2680 |
+| Portfolio | 765 | 429 | 503 | 261 |
+| Integer lots (MIQP) | 9375 | 30000* | 4711 | — |
+
+`*`: 3 of 5 seeds timed out; HiGHS takes continuous QPs only.
+
+The pure-Kotlin solver answers exactly; SCIP, HiGHS and ojAlgo work in floating point and take part only when a
+numeric tolerance is given.
 
 - **JVM:** CP-SAT is the all-rounder, and the only route that stays flat on scheduling with reified disjunctions.
   Choco is the fastest on satisfaction and assignment. Z3 and the MIP solvers lag on counting arguments and large
@@ -122,10 +135,9 @@ tolerance is given.
   family it supports.
 - **Native:** the pure-Kotlin solver beats or ties Z3's C API everywhere. Z3 remains the route for models it
   rejects, such as unbounded integer domains.
-- `AutoBackend.load()` tries routes in a fixed per-platform order, fastest first by these measurements: JVM CP-SAT,
-  Choco, pure Kotlin, Z3, SCIP, HiGHS, then MiniZinc; Node pure Kotlin, HiGHS Wasm, Gecode CLI, Z3 Wasm; Native pure
-  Kotlin, HiGHS, Z3, then MiniZinc (Linux and macOS). HiGHS takes linear models only.
-  Each model goes to the first route that has its capabilities, is available and supports it.
+- `AutoBackend.load()` ranks the routes that can take a model by a recorded per-platform, per-problem-class order
+  (for example, CP-SAT first for JVM global constraints, ojAlgo for JVM QPs with a tolerance, Kotlin for MIQPs),
+  and falls back to the next route when one fails. Unmeasured classes keep a fixed registration order.
 - **MiniZinc routes** add a fixed 240–290 ms on the JVM (process start and flattening) and about 130 ms through
   Node's CLI. They pay off on models that need a specific engine, or a decomposition that MiniZinc does better.
 

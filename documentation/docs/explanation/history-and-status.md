@@ -64,6 +64,7 @@ Release configuration adopted GitHub Packages for Maven and npm artifacts and re
 | Z3 routes | Implemented | JVM, JavaScript Wasm and desktop Native; incremental checks and optimization, assumptions and cores |
 | Direct JVM CP | Implemented | Choco and CP-SAT, with checked bounded integer subsets |
 | Linear and mixed-integer programs | Implemented | Real objectives; exact optima from the pure-Kotlin simplex and branch and bound (checked certificates, floating-point start) and from Z3; SCIP and HiGHS in floating point on an explicit numeric tolerance; benchmark families with known optima |
+| Quadratic programs | Implemented, convex | Convex QP/MIQP exactly in pure Kotlin (active set with KKT certificates, branch and bound); ojAlgo on the JVM and HiGHS for continuous QP with explicit tolerance; nonconvex objectives only through exact linearization; Z3 translates real products but its optimizer gives no QP guarantees |
 | MIP through OR-Tools | Implemented, restricted | SCIP and HiGHS; bounded affine integer lowering plus LP/MILP with explicit tolerance, numerical proof statuses, no enumeration; HiGHS requires a backend time limit |
 | MiniZinc execution | Partial | Five engine configurations on the JVM and on Linux and macOS Native, Node Gecode CLI and browser Chuffed Wasm; no Native Windows command transport |
 | Constraint stores | Implemented, restricted | Choco native propagation on JVM and a generic satisfiability store over incremental solvers; sound non-exact residuals and non-minimal explanations |
@@ -76,7 +77,7 @@ Release configuration adopted GitHub Packages for Maven and npm artifacts and re
 | Distribution | Partial | Release configuration for GitHub Packages and C release archives; Maven Central and npmjs publication remain planned |
 | Portable model serialization | Planned | No versioned interchange format, identity remapping implementation or portable model fingerprint |
 | Additional adapters | Partial | Direct HiGHS on Kotlin/Native (C API) and JavaScript (Wasm) implemented; FlatZinc interchange and Gurobi planned |
-| Broader theories and optimization | Planned | Arrays, strings, sets, uninterpreted symbols, quantifiers and richer bit-vector operations are outside the current model API; nonlinear real objectives, such as quadratic ones, are not supported; bounded nonlinear integer objectives are implemented |
+| Broader theories and optimization | Planned | Arrays, strings, sets, uninterpreted symbols, quantifiers and richer bit-vector operations are outside the current model API; nonconvex quadratic and other nonlinear real objectives are not supported unless exactly linearizable; bounded nonlinear integer objectives are implemented |
 | External logic-engine adapters | Planned outside this repository | Store primitives exist; no bundled logic runtime or 2p-Kt adapter |
 
 For current route constraints, consult [solvers and routes](../reference/solvers-and-routes.md) and [platform availability](../reference/platform-availability.md). The [benchmark reference](../reference/benchmarks.md) describes recorded performance evidence; [automatic selection](backends/selection.md) distinguishes those observations from the shipped policy.
