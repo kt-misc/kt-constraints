@@ -23,7 +23,11 @@ internal interface Relaxation {
     /** Transfers immutable root strengthening to an isolated worker before it starts. */
     fun copyPreparationTo(worker: Relaxation) = Unit
 
-    /** Solves a node; feasibility searches ignore the optimization objective. */
+    /**
+     * Solves a node; feasibility searches ignore the optimization objective. Scores use maximization convention:
+     * [LinearRelaxation] evaluates the supplied linear [score] without the objective constant; `QuadraticRelaxation`
+     * evaluates its stored objective including its constant. [candidate] and every bound use the same convention.
+     */
     fun solve(
         score: Map<Int, Rational>,
         bounds: List<Tightening>,
@@ -42,7 +46,11 @@ internal interface Relaxation {
     /** Whether the symbolic column value is an attained integer. */
     fun integral(index: Int): Boolean
 
-    /** Exact candidate score, or null if the point violates the original program. */
+    /**
+     * Exact candidate score in [solve]'s convention, or null if the point violates the original program.
+     * Linear scores omit the objective constant; quadratic scores include it. Feasibility searches supply an empty
+     * linear score, and quadratic relaxations return zero in feasibility mode.
+     */
     fun candidate(
         values: List<Rational>,
         score: Map<Int, Rational>,
