@@ -36,7 +36,7 @@ Execution preferences are separate from model constraints. A route may reject a 
 
 `ChocoSearch` values: `DOM_OVER_WDEG`, `DOM_OVER_WDEG_REF`, `ACTIVITY_BASED`, `CONFLICT_HISTORY`, `FAILURE_RATE`, `FAILURE_LENGTH`, `MIN_DOMAIN_LOWER_BOUND`, `MIN_DOMAIN_UPPER_BOUND`, `INPUT_ORDER_LOWER_BOUND`, `INPUT_ORDER_UPPER_BOUND`.
 
-`KotlinConfiguration` defaults: `maxBitWidth = 16_384`, `maxVariables = 1_000_000`, `maxClauses = 4_000_000`, `workLimit = null`. Size limits must be positive; a work limit may be zero. Work spans compilation and arithmetic checks as well as search. These are not a total-memory guarantee.
+`KotlinConfiguration` defaults: `maxBitWidth = 16_384`, `maxVariables = 1_000_000`, `maxClauses = 4_000_000`, `workLimit = null`, `workers = 1`. The worker count must be at least one. Larger counts run isolated LP/MILP and MIQP branch-and-bound workers on `Dispatchers.Default`, with cooperative interleaving on JavaScript. One worker preserves deterministic search and counters; parallel schedules and node counts may vary. Statistics include `nodes` (total across workers) and `workers`. Size limits must be positive; a work limit may be zero. Work spans compilation and arithmetic checks as well as search. These are not a total-memory guarantee.
 
 `MiniZincOptions.arguments(engine)` returns driver flags: seed `-r` (omitted for CBC), threads `-p`, and free search `-f`, which lets the engine ignore search annotations. Defaults produce no tuning flags.
 
