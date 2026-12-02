@@ -10,17 +10,12 @@ import io.github.gciatto.ktconstraints.solve.kotlin.lp.SimplexStopped
 import io.github.gciatto.ktconstraints.solve.kotlin.qp.QpResult
 import io.github.gciatto.ktconstraints.solve.kotlin.qp.QuadraticRelaxation
 import io.github.gciatto.ktconstraints.solve.kotlin.qp.VerifiedQpSolver
-import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
-import io.github.gciatto.ktconstraints.solve.linear.LinearSolution
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.result.SolveMetadata
-import io.github.gciatto.ktconstraints.solve.result.SolveResult
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.result.TerminationReason
-import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedSolutionStream
 import io.github.gciatto.ktconstraints.solve.stream.SolutionEvent
-import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
 import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
@@ -32,7 +27,7 @@ import kotlin.time.TimeSource
  */
 internal class KotlinQuadraticStream(
     /** Source model for validated assignment projection. */
-    private val model: ConstraintModel,
+    model: ConstraintModel,
     /** Search limits and result policy. */
     private val options: SolveOptions,
     descriptor: SolverDescriptor,
@@ -61,18 +56,12 @@ internal class KotlinQuadraticStream(
     /** The same integer search used by MILP, with certified QP nodes. */
     private val search = if (program.hasIntegers) BranchAndBound(relaxation ?: QuadraticRelaxation(program, ::stopped), ::stopped) else null
 
-    /** Pending terminal event after the incumbent. */
-    private var completion: SolveCompleted? = null
-
-    /** Latest validated source assignment. */
-    private var incumbent: SolutionFound? = null
+    /** Shared checked incumbent and completion state. */
+    private val results = ProgramStreamResults(model, program.linear, descriptor)
 
     /** Emits one incumbent, then the completion evidence. */
     override suspend fun readNext(): SolutionEvent {
-        completion?.let { pending ->
-            val limited = incumbent != null && options.solutionLimit?.let { it <= 1 } == true
-            return if (limited) finish(SolveStatus.FEASIBLE, TerminationReason.RESOURCE_LIMIT) else pending
-        }
+        results.replay(options) { finish(SolveStatus.FEASIBLE, TerminationReason.RESOURCE_LIMIT) }?.let { return it }
         if (search != null) return mixedInteger(search)
         if (options.timeoutMillis == 0L) return finish(SolveStatus.UNKNOWN, TerminationReason.TIMEOUT)
         return continuous()
@@ -83,9 +72,7 @@ internal class KotlinQuadraticStream(
         try {
             when (val outcome = solver(program, ::stopped)) {
                 is QpResult.Optimal -> {
-                    val solution = LinearSolution(program.linear, outcome.x)
-                    if (!solution.isFeasible) throw BackendExecutionException("${descriptor.id} produced a solution violating the program")
-                    val found = FloatingPointPrograms.found(model, solution).also { incumbent = it }
+                    val found = results.emit(outcome.x)
                     finish(SolveStatus.OPTIMAL, TerminationReason.COMPLETED)
                     found
                 }
@@ -112,14 +99,14 @@ internal class KotlinQuadraticStream(
                 BranchAndBound.Outcome.Infeasible -> finish(SolveStatus.INFEASIBLE, TerminationReason.COMPLETED)
                 BranchAndBound.Outcome.Unbounded -> finish(SolveStatus.UNBOUNDED, TerminationReason.COMPLETED)
                 is BranchAndBound.Outcome.Optimal -> {
-                    val found = emit(outcome.incumbent.values)
+                    val found = results.emit(outcome.incumbent.values)
                     finish(SolveStatus.OPTIMAL, TerminationReason.COMPLETED, outcome.incumbent.score.real * sign)
                     found
                 }
             }
         } catch (_: SimplexStopped) {
             val reason = interruptionReason()
-            val found = search.incumbent?.let { emit(it.values) }
+            val found = search.incumbent?.let { results.emit(it.values) }
             val complete =
                 finish(if (found == null) SolveStatus.UNKNOWN else SolveStatus.FEASIBLE, reason, search.bestBound()?.real?.times(sign))
             found ?: complete
@@ -133,36 +120,22 @@ internal class KotlinQuadraticStream(
             else -> TerminationReason.RESOURCE_LIMIT
         }
 
-    /** Validates every source column, including integer columns, before projection. */
-    private fun emit(values: List<Rational>): SolutionFound {
-        val solution = LinearSolution(program.linear, values)
-        if (!solution.isFeasible) throw BackendExecutionException("${descriptor.id} produced a solution violating the program")
-        return FloatingPointPrograms.found(model, solution).also { incumbent = it }
-    }
-
     /** Records exactly the proof status established by this search. */
     private fun finish(
         status: SolveStatus,
         reason: TerminationReason,
         bound: Rational? = null,
     ): SolveCompleted {
-        val real = program.objective?.real == true
-        val value = incumbent?.realObjectiveValue
-        val bestBound = bound ?: value?.takeIf { status == SolveStatus.OPTIMAL }
-        val integerBound = bound?.let { if (sign == Rational.ONE) it.floor() else -(-it).floor() }
+        val bestBound =
+            bound ?: results.incumbent?.takeIf { status == SolveStatus.OPTIMAL }?.let {
+                it.realObjectiveValue ?: it.objectiveValue?.let { value -> Rational.of(value) }
+            }
         val technique = if (search == null) "quadratic-programming" else "branch-and-bound"
-        val result =
-            SolveResult(
-                status,
-                incumbent?.assignment,
-                descriptor,
-                reason,
-                metadata = SolveMetadata(statistics = mapOf("technique" to technique) + search?.statistics().orEmpty()),
-                realObjectiveValue = value.takeIf { real },
-                realBestBound = bestBound.takeIf { real },
-                objectiveValue = incumbent?.objectiveValue.takeUnless { real },
-                bestBound = (integerBound ?: incumbent?.objectiveValue?.takeIf { status == SolveStatus.OPTIMAL }).takeUnless { real },
-            )
-        return SolveCompleted(result).also { completion = it }
+        return results.finish(
+            status,
+            reason,
+            bestBound,
+            SolveMetadata(statistics = mapOf("technique" to technique) + search?.statistics().orEmpty()),
+        )
     }
 }
