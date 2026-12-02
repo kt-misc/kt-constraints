@@ -14,14 +14,14 @@ internal class FloatingActiveSetQpSolver(
     private val coefficients =
         rows.map { row ->
             DoubleArray(n) {
-                approximate(
+                approximateOrNaN(
                     row.terms[it] ?: Rational.ZERO,
                 )
             }
         }
-    private val rhs = rows.map { approximate(it.rhs) }
-    private val q = Array(n) { i -> DoubleArray(n) { j -> approximate(problem.q(i, j)) } }
-    private val costs = problem.costs.map { -approximate(it) }
+    private val rhs = rows.map { approximateOrNaN(it.rhs) }
+    private val q = Array(n) { i -> DoubleArray(n) { j -> approximateOrNaN(problem.q(i, j)) } }
+    private val costs = problem.costs.map { -approximateOrNaN(it) }
 
     /** Guesses tight inequality indices; all equalities are always included. */
     fun activeSet(
@@ -95,7 +95,7 @@ internal class FloatingActiveSetQpSolver(
     }
 
     // Nonfinite conversions invalidate the proposal rather than rejecting an exact program.
-    private fun approximate(value: Rational): Double = value.numerator.toDouble() / value.denominator.toDouble()
+    private fun approximateOrNaN(value: Rational): Double = value.numerator.toDouble() / value.denominator.toDouble()
 
     private companion object {
         const val TOLERANCE = 1e-8

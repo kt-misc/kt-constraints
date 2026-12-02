@@ -78,6 +78,9 @@ internal object Z3Support {
         return SupportReport(unsupported, decompositions)
     }
 
+    /** Nonlinear Optimize bounds alone do not certify unboundedness. */
+    fun unconfirmedUnboundedness(roots: List<Expr>): String? = "nonlinear unboundedness is unconfirmed".takeIf { hasRealProduct(roots) }
+
     /** Products can make both feasibility and optimization incomplete, including mixed integer/real models. */
     fun hasRealProduct(roots: List<Expr>): Boolean =
         roots.any { root -> root.fold { node, children: List<Boolean> -> node is RealProduct || children.any { it } } }

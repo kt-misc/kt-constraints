@@ -144,11 +144,9 @@ internal class Z3Stream<T>(
                     }
                 }
                 CheckStatus.SATISFIABLE -> {
-                    // Nonlinear Optimize can give incomplete bounds; unlike linear unboundedness, these need a certificate.
                     if (optimum.infinity != Rational.ZERO) {
-                        if (Z3Support.hasRealProduct(model.constraints + expression)) {
-                            return best?.let { settle(it, null, unknownReason("nonlinear unboundedness is unconfirmed")) }
-                                ?: unknown("nonlinear unboundedness is unconfirmed")
+                        Z3Support.unconfirmedUnboundedness(model.constraints + expression)?.let { reason ->
+                            return best?.let { settle(it, null, unknownReason(reason)) } ?: unknown(reason)
                         }
                         return SolveCompleted(SolveResult(SolveStatus.UNBOUNDED, null, descriptor, metadata = SolveMetadata(messages)))
                     }

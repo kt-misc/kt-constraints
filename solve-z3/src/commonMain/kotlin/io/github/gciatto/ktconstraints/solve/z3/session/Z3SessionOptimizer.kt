@@ -76,10 +76,9 @@ internal class Z3SessionOptimizer<T>(
                     }
                 }
                 CheckStatus.SATISFIABLE -> {
-                    // Keep the same conservative nonlinear unboundedness policy as batch solves.
                     if (optimum.infinity != Rational.ZERO) {
-                        if (Z3Support.hasRealProduct(active + assumptions + objective.expression)) {
-                            return unconfirmed("nonlinear unboundedness is unconfirmed")
+                        Z3Support.unconfirmedUnboundedness(active + assumptions + objective.expression)?.let { reason ->
+                            return unconfirmed(reason)
                         }
                         return SolveResult(SolveStatus.UNBOUNDED, null, descriptor, metadata = SolveMetadata(messages))
                     }

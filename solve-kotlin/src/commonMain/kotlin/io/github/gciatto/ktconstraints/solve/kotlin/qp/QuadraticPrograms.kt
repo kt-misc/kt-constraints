@@ -1,6 +1,7 @@
 package io.github.gciatto.ktconstraints.solve.kotlin.qp
 
 import io.github.gciatto.ktconstraints.model.ConstraintModel
+import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.solve.spi.support.SupportReport
@@ -12,9 +13,6 @@ import io.github.gciatto.ktconstraints.solve.spi.support.SupportReport
 internal object QuadraticPrograms {
     /** Rejection of strict inequalities, whose infimum may not be attained. */
     const val STRICT: String = "Strict real inequality under a quadratic objective"
-
-    /** Rejection of an objective whose optimization is not a convex problem. */
-    const val NONCONVEX: String = "Non-convex quadratic objective"
 
     /** Translates once when [model] goes to the quadratic programming solver; otherwise retains its existing route. */
     fun translate(model: ConstraintModel): QuadraticProgram? {
@@ -33,5 +31,10 @@ internal object QuadraticPrograms {
 
     /** Why the solver cannot optimize the translated [program]. */
     fun report(program: QuadraticProgram): SupportReport =
-        SupportReport(listOfNotNull(STRICT.takeIf { program.hasStrictRows }, NONCONVEX.takeUnless { program.isConvex }))
+        SupportReport(
+            listOfNotNull(
+                STRICT.takeIf { program.hasStrictRows },
+                FloatingPointPrograms.NONCONVEX.takeUnless { program.isConvex },
+            ),
+        )
 }
