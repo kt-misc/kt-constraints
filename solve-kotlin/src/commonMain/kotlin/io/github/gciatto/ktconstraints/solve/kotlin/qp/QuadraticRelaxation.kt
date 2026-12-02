@@ -89,6 +89,12 @@ internal class QuadraticRelaxation(
         return { start = parent }
     }
 
+    /** Transfers only immutable hint data; the action never mutates the sending relaxation. */
+    override fun saveWorkerWarmStart(): (Relaxation) -> Unit {
+        val parent = start
+        return { (it as QuadraticRelaxation).start = parent }
+    }
+
     /** Concrete point from the most recent certified optimum. */
     override fun values(): List<Rational> = point
 

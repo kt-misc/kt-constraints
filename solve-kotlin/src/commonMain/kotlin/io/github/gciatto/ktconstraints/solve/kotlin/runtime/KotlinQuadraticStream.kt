@@ -43,6 +43,8 @@ internal class KotlinQuadraticStream(
     },
     /** Optional node relaxation for deterministic evidence tests. */
     relaxation: Relaxation? = null,
+    /** Isolated mixed-integer search workers. */
+    private val workers: Int = 1,
 ) : ManagedSolutionStream(descriptor, onClosed) {
     /** Exact lowered objective and feasible region. */
     private val program = QuadraticProgram.of(model)
@@ -105,9 +107,9 @@ internal class KotlinQuadraticStream(
     private fun stopped(): Boolean = released || options.timeoutMillis?.let { started.elapsedNow().inWholeMilliseconds >= it } == true
 
     /** Converts certified search outcomes and interrupted searches into stream evidence. */
-    private fun mixedInteger(search: BranchAndBound): SolutionEvent =
+    private suspend fun mixedInteger(search: BranchAndBound): SolutionEvent =
         try {
-            when (val outcome = search.maximize()) {
+            when (val outcome = search.maximizeParallel(workers, { stop -> QuadraticRelaxation(program, stop) })) {
                 BranchAndBound.Outcome.Infeasible -> finish(SolveStatus.INFEASIBLE, TerminationReason.COMPLETED)
                 BranchAndBound.Outcome.Unbounded -> finish(SolveStatus.UNBOUNDED, TerminationReason.COMPLETED)
                 is BranchAndBound.Outcome.Optimal -> {

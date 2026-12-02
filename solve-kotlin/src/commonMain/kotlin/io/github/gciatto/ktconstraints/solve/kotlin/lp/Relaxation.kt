@@ -14,8 +14,14 @@ internal interface Relaxation {
     /** Optional verified shortcut and root strengthening before visiting nodes. */
     fun prepare(score: Map<Int, Rational>): BranchAndBound.Incumbent? = null
 
-    /** Captures only an optimization hint; the returned action restores it before solving either child. */
+    /** Captures a hint restored on this relaxation before solving either child sequentially. */
     fun saveWarmStart(): () -> Unit = {}
+
+    /** Captures an immutable hint that can be restored on an isolated receiving worker. */
+    fun saveWorkerWarmStart(): (Relaxation) -> Unit = {}
+
+    /** Transfers immutable root strengthening to an isolated worker before it starts. */
+    fun copyPreparationTo(worker: Relaxation) = Unit
 
     /** Solves a node; feasibility searches ignore the optimization objective. */
     fun solve(

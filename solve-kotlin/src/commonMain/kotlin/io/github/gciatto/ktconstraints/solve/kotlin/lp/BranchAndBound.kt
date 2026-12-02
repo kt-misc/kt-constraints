@@ -62,8 +62,15 @@ internal class BranchAndBound(
     /** Visited nodes, including auxiliary feasibility searches. */
     private var nodes = 0L
 
+    /** Completed worker counters, collected only after structured worker shutdown. */
+    private var parallelStatistics: Map<String, String>? = null
+
+    /** Requested search concurrency, including verified root shortcuts. */
+    private var workers = 1
+
     /** Search counters, for result metadata. */
-    fun statistics(): Map<String, String> = mapOf("nodes" to nodes.toString()) + relaxation.statistics()
+    fun statistics(): Map<String, String> =
+        parallelStatistics ?: (mapOf("nodes" to nodes.toString(), "workers" to workers.toString()) + relaxation.statistics())
 
     /** Maximizes the relaxation's score over integral points. */
     fun maximize(score: Map<Int, Rational> = emptyMap()): Outcome {
@@ -72,6 +79,60 @@ internal class BranchAndBound(
             return Outcome.Optimal(proven)
         }
         return search(score, emptyList(), stopAtFirst = false)
+    }
+
+    /** Prepares once, then searches with isolated relaxations; one worker retains the original search exactly. */
+    suspend fun maximizeParallel(
+        workers: Int,
+        factory: (() -> Boolean) -> Relaxation,
+        score: Map<Int, Rational> = emptyMap(),
+    ): Outcome {
+        require(workers >= 1)
+        if (workers == 1) return maximize(score)
+        this.workers = workers
+        relaxation.prepare(score)?.let { proven ->
+            incumbent = proven
+            return Outcome.Optimal(proven)
+        }
+        rootBound = relaxation.initialBound
+        val search =
+            ParallelSearch(
+                workers,
+                { probe -> factory(probe).also { relaxation.copyPreparationTo(it) } },
+                stopped,
+                score,
+            ) { pending, best ->
+                frontier = pending
+                incumbent = best
+            }
+        return try {
+            search.maximize()
+        } finally {
+            parallelStatistics = search.statistics(relaxation.statistics())
+        }
+    }
+
+    /** Solves one worker-owned node, leaving global pruning and incumbent publication to the coordinator. */
+    internal fun expand(
+        node: Node,
+        score: Map<Int, Rational>,
+        best: Incumbent?,
+    ): SearchExpansion {
+        if (stopped()) throw SimplexStopped()
+        if (best != null && node.bound?.let { it <= best.score } == true) return SearchExpansion()
+        nodes++
+        node.restoreWarmStart(relaxation)
+        val result = relaxation.solve(score, node.tightenings, false)
+        if (result == Relaxation.Result.Infeasible) return SearchExpansion()
+        if (result == Relaxation.Result.Unbounded) {
+            val feasible = search(emptyMap(), node.tightenings, stopAtFirst = true) != Outcome.Infeasible
+            return SearchExpansion(unbounded = feasible)
+        }
+        val bound = (result as Relaxation.Result.Optimal).bound
+        node.branch?.let { learn(it, requireNotNull(node.bound), bound) }
+        if (best != null && bound <= best.score) return SearchExpansion()
+        val branching = branching() ?: return SearchExpansion(incumbent = Incumbent(relaxation.values(), bound))
+        return SearchExpansion(children(node, branching, bound, parallel = true), rounded(score, false))
     }
 
     /** Explores one tree, optionally stopping at the first integer-feasible point. */
@@ -100,7 +161,7 @@ internal class BranchAndBound(
             val incumbentScore = best?.score
             if (incumbentScore != null && node.bound != null && node.bound <= incumbentScore) continue
             nodes++
-            node.restoreWarmStart()
+            node.restoreWarmStart(relaxation)
             val result = relaxation.solve(score, node.tightenings, stopAtFirst)
             if (result == Relaxation.Result.Infeasible) continue
             if (result == Relaxation.Result.Unbounded) {
@@ -135,8 +196,14 @@ internal class BranchAndBound(
         node: Node,
         index: Int,
         bound: DeltaRational,
+        parallel: Boolean = false,
     ): List<Node> {
-        val restoreWarmStart = relaxation.saveWarmStart()
+        val restoreWarmStart =
+            if (parallel) {
+                relaxation.saveWorkerWarmStart()
+            } else {
+                relaxation.saveWarmStart().let { restore -> { _: Relaxation -> restore() } }
+            }
         val floor = relaxation.floor(index)
         val fraction = relaxation.value(index) - Rational.of(floor)
         val down =
@@ -201,7 +268,7 @@ internal class BranchAndBound(
     }
 
     /** Pending work: bounds on top of the program's, the parent's relaxation value, and the branching that made it. */
-    private class Node(
+    internal class Node(
         /** Inherited integer-column bounds. */
         val tightenings: List<Relaxation.Tightening>,
         /** Parent relaxation bound. */
@@ -209,11 +276,11 @@ internal class BranchAndBound(
         /** Branch responsible for this node. */
         val branch: Branch?,
         /** Restores the parent hint, retained only while this node remains pending. */
-        val restoreWarmStart: () -> Unit = {},
+        val restoreWarmStart: (Relaxation) -> Unit = {},
     )
 
     /** A branching on column [index], [up] or down, moving it by [distance] from the parent's value. */
-    private class Branch(
+    internal class Branch(
         /** Integer column index. */
         val index: Int,
         /** Whether the lower bound was raised. */

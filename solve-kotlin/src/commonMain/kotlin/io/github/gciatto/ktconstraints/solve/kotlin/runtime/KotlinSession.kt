@@ -129,7 +129,7 @@ internal class KotlinSession(
         snapshot: ConstraintModel,
         timeoutMillis: Long?,
     ): SolveResult {
-        val stream = KotlinLinearStream(snapshot, SolveOptions(timeoutMillis = timeoutMillis), descriptor) {}
+        val stream = KotlinLinearStream(snapshot, SolveOptions(timeoutMillis = timeoutMillis), descriptor, {}, configuration.workers)
         linear.store(stream)
         try {
             if (closed.load()) stream.cancel()

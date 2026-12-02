@@ -29,8 +29,12 @@ internal class KotlinSolver(
         onClosed: () -> Unit,
     ): ManagedSolutionStream {
         requireSupported(model)
-        if (QuadraticPrograms.handles(model)) return KotlinQuadraticStream(model, options, descriptor, onClosed)
-        if (LinearPrograms.handles(model)) return KotlinLinearStream(model, options, descriptor, onClosed)
+        if (QuadraticPrograms.handles(model)) {
+            return KotlinQuadraticStream(model, options, descriptor, onClosed, workers = configuration.workers)
+        }
+        if (LinearPrograms.handles(model)) {
+            return KotlinLinearStream(model, options, descriptor, onClosed, workers = configuration.workers)
+        }
         return KotlinStream(model, options, descriptor, configuration, onClosed)
     }
 

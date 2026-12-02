@@ -45,6 +45,14 @@ internal class LinearRelaxation(
         return null
     }
 
+    /** Every worker must enforce the same globally valid cuts prepared before search. */
+    override fun copyPreparationTo(worker: Relaxation) {
+        require(worker is LinearRelaxation)
+        worker.cuts.addAll(cuts)
+        worker.simplex.addRows(cuts)
+        worker.initialBound = initialBound
+    }
+
     /** Simplex pivots and globally retained cut count. */
     override fun statistics(): Map<String, String> = mapOf("pivots" to simplex.pivots.toString(), "cuts" to cuts.size.toString())
 

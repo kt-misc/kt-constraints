@@ -5,6 +5,7 @@ import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.BranchAndBound
+import io.github.gciatto.ktconstraints.solve.kotlin.lp.LinearRelaxation
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.SimplexStopped
 import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
 import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
@@ -32,6 +33,7 @@ internal class KotlinLinearStream(
     private val options: SolveOptions,
     descriptor: SolverDescriptor,
     onClosed: () -> Unit,
+    private val workers: Int = 1,
 ) : ManagedSolutionStream(descriptor, onClosed) {
     private val program = LinearProgram.of(model)
     private val goal = requireNotNull(program.objective)
@@ -66,9 +68,16 @@ internal class KotlinLinearStream(
         released = true
     }
 
-    private fun solve(): SolutionEvent {
+    private suspend fun solve(): SolutionEvent {
         if (expired()) throw SimplexStopped()
-        return when (val outcome = search.maximize(goal.terms.mapValues { it.value * sign })) {
+        return when (
+            val outcome =
+                search.maximizeParallel(
+                    workers,
+                    { stop -> LinearRelaxation(program, stop) },
+                    goal.terms.mapValues { it.value * sign },
+                )
+        ) {
             BranchAndBound.Outcome.Infeasible -> finish(SolveStatus.INFEASIBLE, TerminationReason.COMPLETED)
             BranchAndBound.Outcome.Unbounded -> finish(SolveStatus.UNBOUNDED, TerminationReason.COMPLETED)
             is BranchAndBound.Outcome.Optimal -> {
