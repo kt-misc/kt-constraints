@@ -77,6 +77,7 @@ class Z3JsSpec :
             include(storeContract(propagates = false) { SatisfiabilityStore.of(loaded().createSolver()) })
             include(z3OptimizationContract { loaded().createSolver() })
             include(z3RealContract { loaded().createSolver() })
+            include(z3NonlinearContract { loaded().createSolver() })
             include(z3BitVecContract { loaded().createSolver() })
 
             test("z3-js/route-identifies-the-wasm-binding") {

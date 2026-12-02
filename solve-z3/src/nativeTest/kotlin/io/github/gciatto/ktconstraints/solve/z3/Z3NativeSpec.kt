@@ -64,6 +64,7 @@ class Z3NativeSpec :
             include(storeContract(propagates = false) { SatisfiabilityStore.of(Z3NativeBackend().createSolver()) })
             include(z3OptimizationContract { Z3NativeBackend().createSolver() })
             include(z3RealContract { Z3NativeBackend().createSolver() })
+            include(z3NonlinearContract { Z3NativeBackend().createSolver() })
             include(z3BitVecContract { Z3NativeBackend().createSolver() })
 
             test("z3-native/route-identifies-the-c-binding") {

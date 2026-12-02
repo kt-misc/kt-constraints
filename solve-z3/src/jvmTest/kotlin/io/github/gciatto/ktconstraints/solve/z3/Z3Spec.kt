@@ -57,6 +57,7 @@ class Z3Spec :
         include(storeContract(propagates = false) { SatisfiabilityStore.of(Z3Backend().createSolver()) })
         include(z3OptimizationContract { Z3Backend().createSolver() })
         include(z3RealContract { Z3Backend().createSolver() })
+        include(z3NonlinearContract { Z3Backend().createSolver() })
         include(z3BitVecContract { Z3Backend().createSolver() })
         include(differentialContract("z3") { Z3Backend().createSolver() })
 
