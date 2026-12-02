@@ -91,6 +91,12 @@ MiniZinc's configurations are selected explicitly; there is no substitution of t
 
 Default registries list routes fastest first, according to the recorded benchmarks. JVM: CP-SAT, Choco, `kotlin/direct`, Z3, SCIP and HiGHS (60,000 ms backend limit), then all five MiniZinc routes when `MINIZINC_EXECUTABLE` is set. JS: `kotlin/direct`, HiGHS Wasm, Node Gecode when that variable is set, then Z3 Wasm; a module that cannot start is left out instead of failing the load. Native: `kotlin/direct`, HiGHS Native, Z3 Native, then the five MiniZinc routes when `MINIZINC_EXECUTABLE` is set. `AutoBackend.load()` keeps that order by default (`RankingPolicy.REGISTRATION_ORDER`): each model goes to the first route that has its capabilities, is available and supports it.
 
+The [quadratic measurements of 2026-12-02](benchmarks.md#quadratic-programs) leave these fixed orders unchanged.
+Kotlin is the first eligible exact QP/MIQP route on each platform. HiGHS Wasm is faster on the measured continuous
+QPs with tolerance consent, but promoting it would also change selection for earlier integer families where Kotlin
+was faster. Native HiGHS was not measured because its library was unavailable; there is no evidence for a promotion
+there. The JVM's other bundled routes do not declare the required quadratic optimization capability.
+
 HiGHS through OR-Tools cannot be interrupted by OR-Tools: its constructor requires a positive per-solve limit. Closing returns promptly, but an abandoned engine call may run until that limit. MiniZinc JS permits one owning backend at a time; close it before loading another.
 
 `:solve-flatzinc` is a reserved module, not an implemented route. Native MiniZinc execution is available on Linux and macOS, not on Windows or iOS. See [Platform availability](platform-availability.md), [Configuration](configuration.md), [Choose a solver](../how-to/choose-a-solver.md) and [Engines and routes](../explanation/engines-and-routes.md).
