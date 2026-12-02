@@ -20,16 +20,10 @@ class OjAlgoBackend : SolverBackend {
 
     override fun availability(): BackendAvailability = BackendAvailability(true)
 
-    // The shared floating-point policy targets continuous QP; ojAlgo also passes the convex MIQP contract.
     override fun support(
         model: ConstraintModel,
         options: SolveOptions,
-    ): SupportReport =
-        SupportReport(
-            FloatingPointPrograms.reportQuadratic(model, options).unsupported.filterNot {
-                it == FloatingPointPrograms.INTEGER_QUADRATIC
-            },
-        )
+    ): SupportReport = FloatingPointPrograms.reportQuadratic(model, options, mixedInteger = true)
 
     override fun createSolver(): ConstraintSolver = OjAlgoSolver(descriptor) { OjAlgoRun() }
 }

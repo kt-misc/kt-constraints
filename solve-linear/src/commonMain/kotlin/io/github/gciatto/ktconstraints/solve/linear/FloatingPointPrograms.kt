@@ -47,10 +47,11 @@ object FloatingPointPrograms {
     /** Rejection of an objective whose optimization is not a convex problem. */
     const val NONCONVEX: String = "Non-convex quadratic objective"
 
-    /** Whether a floating-point route for continuous convex quadratic programs can solve [model] under [options]. */
+    /** Whether a floating-point route can solve [model] under [options], allowing MIQP with [mixedInteger]. */
     fun reportQuadratic(
         model: ConstraintModel,
         options: SolveOptions,
+        mixedInteger: Boolean = false,
     ): SupportReport {
         val consent = !usesReals(model) || options.numericTolerance != null
         val tolerance = listOfNotNull(TOLERANCE_NEEDED.takeUnless { consent })
@@ -62,7 +63,7 @@ object FloatingPointPrograms {
             tolerance +
                 listOfNotNull(
                     STRICT.takeIf { program.hasStrictRows },
-                    INTEGER_QUADRATIC.takeIf { quadratic && program.hasIntegers },
+                    INTEGER_QUADRATIC.takeIf { quadratic && program.hasIntegers && !mixedInteger },
                     NONCONVEX.takeIf { !program.isConvex },
                 ),
         )
@@ -72,8 +73,9 @@ object FloatingPointPrograms {
     fun lowerQuadratic(
         model: ConstraintModel,
         options: SolveOptions,
+        mixedInteger: Boolean = false,
     ): QuadraticProgram {
-        val report = reportQuadratic(model, options)
+        val report = reportQuadratic(model, options, mixedInteger)
         if (!report.isSupported) throw UnsupportedModelException(report)
         return QuadraticProgram.of(model)
     }
