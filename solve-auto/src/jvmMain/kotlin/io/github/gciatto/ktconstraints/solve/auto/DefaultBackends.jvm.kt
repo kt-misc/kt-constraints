@@ -6,6 +6,7 @@ import io.github.gciatto.ktconstraints.solve.kotlin.KotlinBackend
 import io.github.gciatto.ktconstraints.solve.minizinc.MiniZincBackend
 import io.github.gciatto.ktconstraints.solve.minizinc.MiniZincEngine
 import io.github.gciatto.ktconstraints.solve.mip.OrToolsMipBackend
+import io.github.gciatto.ktconstraints.solve.ojalgo.OjAlgoBackend
 import io.github.gciatto.ktconstraints.solve.spi.SolverBackend
 import io.github.gciatto.ktconstraints.solve.z3.Z3Backend
 
@@ -13,7 +14,7 @@ import io.github.gciatto.ktconstraints.solve.z3.Z3Backend
 internal actual object DefaultBackends {
     private const val HIGHS_LIMIT_MILLIS = 60_000L
 
-    /** CP-SAT, Choco, pure Kotlin, Z3, SCIP, HiGHS, then MiniZinc's engines when `MINIZINC_EXECUTABLE` is set. */
+    /** CP-SAT, Choco, pure Kotlin, Z3, SCIP, HiGHS, ojAlgo, then MiniZinc's engines when `MINIZINC_EXECUTABLE` is set. */
     actual suspend fun load(): List<SolverBackend> {
         val miniZinc = System.getenv("MINIZINC_EXECUTABLE")
         val backends: List<SolverBackend> =
@@ -24,6 +25,7 @@ internal actual object DefaultBackends {
                 Z3Backend(),
                 OrToolsMipBackend.scip(),
                 OrToolsMipBackend.highs(HIGHS_LIMIT_MILLIS),
+                OjAlgoBackend(),
             ) + miniZinc?.let { executable -> MiniZincEngine.entries.map { MiniZincBackend(it, executable) } }.orEmpty()
         return backends
     }

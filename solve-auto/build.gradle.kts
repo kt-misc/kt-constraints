@@ -22,6 +22,7 @@ kotlin {
                 implementation(project(":solve-choco"))
                 implementation(project(":solve-cpsat"))
                 implementation(project(":solve-mip"))
+                implementation(project(":solve-ojalgo"))
                 implementation(project(":solve-minizinc"))
             }
         }
