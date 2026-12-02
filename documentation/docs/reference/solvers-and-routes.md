@@ -60,7 +60,7 @@ These are adapter limits, often more conservative than an engine's advertised ra
 
 | Route | Integer subset | Other numeric support |
 |---|---|---|
-| All Z3 routes | Exact arbitrary-precision integer expressions over current finite variable domains; no fixed adapter magnitude bound | Exact rational linear reals, fixed-width bit-vectors |
+| All Z3 routes | Exact arbitrary-precision integer expressions over current finite variable domains; no fixed adapter magnitude bound | Exact rational polynomial reals (irrational witnesses give `UNKNOWN`), fixed-width bit-vectors; nonlinear optimization incomplete, no QP/MIQP capabilities |
 | `kotlin/direct` | Arbitrary-precision finite integer domains and circuits, subject to compiler/work limits | Exact rational linear feasibility, LP/MILP optimization, continuous convex QP and exact convex MIQP by branch and bound over exact QP relaxations; bit-vectors |
 | `cp-sat/direct` | Checked magnitude at most `2^61` | Boolean/integer only |
 | `choco/direct`, `ChocoStore` | Checked magnitude at most `10^7` | Boolean/integer only |
@@ -96,6 +96,14 @@ Kotlin is the first eligible exact QP/MIQP route on each platform. HiGHS Wasm is
 QPs with tolerance consent, but promoting it would also change selection for earlier integer families where Kotlin
 was faster. Native HiGHS was not measured because its library was unavailable; there is no evidence for a promotion
 there. The JVM's other bundled routes do not declare the required quadratic optimization capability.
+
+All Z3 routes translate real products for satisfaction and direct optimization calls. The pinned JVM and Native
+Z3 4.14 optimizer returns `UNKNOWN` even on simple convex squares, while Wasm 5.3.3 solves some quadratic
+objectives exactly. None meets the full quadratic contract: continuous cases remain incomplete on every route,
+nonlinear unboundedness lacks confirmation, and mixed-integer nonlinear search can remain incomplete. Consequently none advertises `CONVEX_QP`, `CONVEX_MIQP`
+or `NONCONVEX_*`. An `OPTIMAL` result still needs exact rational decoding, assignment validation and a plain
+check excluding a better value. Algebraic model values are rejected as `UNKNOWN`, including values hidden by
+projection. See [Z3](../explanation/backends/z3.md) for the route audit.
 
 HiGHS through OR-Tools cannot be interrupted by OR-Tools: its constructor requires a positive per-solve limit. Closing returns promptly, but an abandoned engine call may run until that limit. MiniZinc JS permits one owning backend at a time; close it before loading another.
 
