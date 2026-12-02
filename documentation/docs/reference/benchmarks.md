@@ -27,7 +27,7 @@ Native on Linux x64: build release test executables first, then run them with th
 environment. Default debug test binaries are unoptimized; use release binaries for comparisons.
 
 ```sh
-./gradlew :solve-kotlin:linkReleaseTestLinuxX64 :solve-auto:linkReleaseTestLinuxX64
+./gradlew :solve-kotlin:linkReleaseTestLinuxX64 :solve-auto:linkReleaseTestLinuxX64 :solve-z3:extractZ3Native
 KT_CONSTRAINTS_PLATFORM_BENCHMARK=1 solve-kotlin/build/bin/linuxX64/releaseTest/test.kexe
 KT_CONSTRAINTS_ROUTE_BENCHMARK=1 KT_CONSTRAINTS_Z3_LIBRARY=solve-z3/build/z3-native/linuxX64/libz3.so solve-auto/build/bin/linuxX64/releaseTest/test.kexe
 ```
@@ -43,7 +43,7 @@ included; set `MINIZINC_EXECUTABLE` to add the MiniZinc routes on the JVM, Node 
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_SCALES` | `1 2 3` | Instance scales |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_SEEDS` | `3` | Seeds per scale |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_TIMEOUT` | `10000` | Milliseconds per solve |
-| `KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES` | `catalogue linear` | `catalogue` (CP/SAT families), `linear` (LP/MILP), or both |
+| `KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES` | `catalogue linear` | `catalogue` (CP/SAT), `linear` (LP/MILP), `quadratic` (QP/MIQP), or a space-separated combination |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_ROUTES` | all | Route ids to measure, such as `kotlin/direct` |
 
 A route that runs more than 2 s past its timeout prints a `ROUTE-OVERRUN,` row. Set `KT_CONSTRAINTS_HIGHS_LIBRARY` to
@@ -182,7 +182,7 @@ Selection rules suggested by this recorded run; the default registration orders 
    `CP_GLOBALS`. It is faster than Z3 on every JVM row.
 
 Gaps: the catalogue has no `NONLINEAR_INTEGER` or `PURE_BOOLEAN` family, and its bit-vector instance is trivial.
-Rules for those classes remain the untested defaults. The linear families below are the only real-valued ones.
+Rules for those classes remain the untested defaults. The linear and quadratic sections below cover real-valued models.
 
 ### MiniZinc routes (pinned 2.10.1 bundle, same run settings)
 
@@ -287,5 +287,87 @@ Scale 16:
 13. **JVM: keep SCIP and HiGHS after Z3.** They beat Z3 on linear rows, but are 2-20x slower on the `allDifferent`
     and counting models they also accept (n-queens, pigeonhole, assignment). A fixed order cannot tell those classes
     apart.
+
+## Quadratic programs
+
+Measured on **2026-12-02**, with scales **2, 4 and 8**, **3 seeds** (0–2) and a **10 s timeout** per solve.
+`KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES=quadratic` selects `QuadraticCatalogue`:
+
+- `qp-planted`: `8·scale` real columns, positive-definite diagonal-plus-rank-one risk, and bounds with planted
+  positive KKT multipliers on half the lower bounds;
+- `least-squares`: `8·scale` bounded real columns, a full-rank triangular design block plus a dense row, and a
+  planted interior zero-residual solution;
+- `portfolio`: `8·scale` nonnegative weights summing to one, diagonal-plus-rank-one Markowitz risk and returns
+  planted to satisfy the budget KKT conditions;
+- `miqp-small`: `scale + 1` integer columns in 0..2 and one continuous column; separable convex squares whose exact
+  optimum follows from rounding the integer centres and minimizing the continuous square.
+
+All coefficients and known optima are rational and computed without a solver. `QuadraticCatalogueSpec` checks the
+continuous families' convexity, primal feasibility, dual signs, stationarity and complementary slackness exactly,
+enumerates a three-integer MIQP, and checks all scale-1 instances against `kotlin/direct` for all three seeds.
+
+Host: Linux x64, Intel Xeon Gold 6226R at 2.90 GHz, 16 available logical CPUs; OpenJDK 21.0.13.1,
+Gradle-managed Node 22.23.5, the `highs` npm package 1.16.0 and an optimized `linuxX64` release test binary. Z3 4.14.0 was
+provisioned with `:solve-z3:extractZ3Native` and `KT_CONSTRAINTS_Z3_LIBRARY` pointed to the extracted library.
+No native HiGHS library was available: that route is **not measured**, rather than a timeout or an unsupported QP.
+MiniZinc was not enabled.
+
+Use these settings with the JVM, Node and release Native commands under [Run measurements](#run-measurements):
+
+```sh
+export KT_CONSTRAINTS_ROUTE_BENCHMARK=1
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES=quadratic
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_SCALES="2 4 8"
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_SEEDS=3
+export KT_CONSTRAINTS_ROUTE_BENCHMARK_TIMEOUT=10000
+```
+
+The harness gives every route `numericTolerance = NumericTolerance()`, allowing floating-point HiGHS to take part.
+Exact objectives must match exactly; floating objectives must be within relative `1e-4` of the nonzero known optimum.
+All 135 measured solves reached `OPTIMAL` and matched these checks; none failed, timed out or overran its limit.
+Each family/route also had one untimed scale-1 warm-up. Platforms ran sequentially after compilation finished.
+
+Cells below are median whole milliseconds over three seeds, including fresh solver creation, setup, lowering,
+solving and result projection; model construction and registry eligibility checks are outside the timed interval.
+A zero is below the timer's millisecond resolution. `—` means unsupported; `NM` means the runtime was unavailable.
+CP-SAT, Choco, SCIP/HiGHS through OR-Tools, and Z3 do not declare the required quadratic optimization capability,
+so they have no measured quadratic cells. HiGHS Wasm accepts continuous convex QPs but rejects MIQPs.
+
+Scale 2 (QP columns: 16; MIQP columns: 4):
+
+| family | JVM kotlin | Node kotlin | Node highs wasm | Native kotlin | Native highs |
+|---|---:|---:|---:|---:|---:|
+| qp-planted | 9 | 17 | 7 | 7 | NM |
+| least-squares | 7 | 14 | 8 | 7 | NM |
+| portfolio | 7 | 13 | 9 | 6 | NM |
+| miqp-small | 2 | 3 | — | 0 | — |
+
+Scale 4 (QP columns: 32; MIQP columns: 6):
+
+| family | JVM kotlin | Node kotlin | Node highs wasm | Native kotlin | Native highs |
+|---|---:|---:|---:|---:|---:|
+| qp-planted | 29 | 49 | 21 | 35 | NM |
+| least-squares | 36 | 92 | 38 | 55 | NM |
+| portfolio | 15 | 38 | 21 | 25 | NM |
+| miqp-small | 3 | 3 | — | 1 | — |
+
+Scale 8 (QP columns: 64; MIQP columns: 10):
+
+| family | JVM kotlin | Node kotlin | Node highs wasm | Native kotlin | Native highs |
+|---|---:|---:|---:|---:|---:|
+| qp-planted | 201 | 397 | 95 | 243 | NM |
+| least-squares | 280 | 744 | 310 | 478 | NM |
+| portfolio | 93 | 188 | 96 | 138 | NM |
+| miqp-small | 5 | 10 | — | 4 | — |
+
+**Ranking decision: keep every `DefaultBackends` order unchanged.** Kotlin is the only eligible bundled JVM route
+and the only measured Native route. On Node, HiGHS Wasm is faster on these continuous QPs, including 95 vs 397 ms
+for planted QP at scale 8, but it does not solve MIQP. Promoting it in the fixed registration order would also
+change earlier families: the recorded scale-3 Node integer program takes 1 ms in Kotlin against 7 ms in HiGHS,
+and knapsack takes 3 vs 7 ms. The new data therefore does not establish a promotion without hurting recorded
+families. Kotlin remains the first eligible exact QP/MIQP route on every platform; floating-point real routes
+remain ineligible without explicit numeric tolerance consent. Native HiGHS needs measurements before any claim
+about its relative performance. These small, structured convex families do not characterize arbitrary dense QPs
+or difficult coupled MIQPs; seed-dependent timing spread is especially visible in least squares.
 
 These are observations from the stated hosts and versions, not performance guarantees. See [Solvers and routes](solvers-and-routes.md) for the actual registered defaults and [Run tests and benchmarks](../how-to/contributing/run-tests-and-benchmarks.md) for reproduction steps.
