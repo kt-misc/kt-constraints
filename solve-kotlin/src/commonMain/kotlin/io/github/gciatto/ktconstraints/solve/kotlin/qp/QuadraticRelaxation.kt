@@ -11,7 +11,7 @@ import org.gciatto.kt.math.BigInteger
 
 /**
  * Exact convex QP relaxations of a mixed-integer quadratic program, in the search's maximization convention. Node
- * optima are KKT-checked by [ActiveSetQpSolver]; an unknown node interrupts the search with [SimplexStopped].
+ * optima are KKT-checked by [VerifiedQpSolver]; an unknown node interrupts the search with [SimplexStopped].
  */
 internal class QuadraticRelaxation(
     /** Original mixed-integer objective and rows. */
@@ -67,7 +67,7 @@ internal class QuadraticRelaxation(
                 lo to hi
             }
         val problem = QuadraticProblem(program, overrides, relaxIntegers = true)
-        val solver = ActiveSetQpSolver(program, problem, stopped)
+        val solver = VerifiedQpSolver(program, problem, stopped)
         val hint = start.takeIf { warmStarts && bounds.isNotEmpty() }
         val result = solver.solve(iterationBudget, hint)
         iterations += solver.iterations

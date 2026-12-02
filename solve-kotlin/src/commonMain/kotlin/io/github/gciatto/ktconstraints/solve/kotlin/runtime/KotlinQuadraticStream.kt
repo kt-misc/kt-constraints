@@ -7,9 +7,9 @@ import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.BranchAndBound
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.Relaxation
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.SimplexStopped
-import io.github.gciatto.ktconstraints.solve.kotlin.qp.ActiveSetQpSolver
 import io.github.gciatto.ktconstraints.solve.kotlin.qp.QpResult
 import io.github.gciatto.ktconstraints.solve.kotlin.qp.QuadraticRelaxation
+import io.github.gciatto.ktconstraints.solve.kotlin.qp.VerifiedQpSolver
 import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
 import io.github.gciatto.ktconstraints.solve.linear.LinearSolution
 import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
@@ -38,7 +38,7 @@ internal class KotlinQuadraticStream(
     descriptor: SolverDescriptor,
     onClosed: () -> Unit,
     /** Continuous-QP execution entry point. */
-    private val solver: (QuadraticProgram) -> QpResult = { ActiveSetQpSolver.solve(it) },
+    private val solver: (QuadraticProgram) -> QpResult = { VerifiedQpSolver.solve(it) },
     /** Optional node relaxation for deterministic evidence tests. */
     relaxation: Relaxation? = null,
 ) : ManagedSolutionStream(descriptor, onClosed) {

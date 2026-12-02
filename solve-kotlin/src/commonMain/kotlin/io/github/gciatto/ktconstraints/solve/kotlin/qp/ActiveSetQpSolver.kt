@@ -92,24 +92,7 @@ internal class ActiveSetQpSolver(
     /** Solves the equality-constrained Newton equations exactly. */
     private fun kkt(gradient: List<Rational>): List<Rational>? {
         val rows = working
-        val n = problem.size
-        val size = n + rows.size
-        val matrix =
-            RationalMatrix.of(
-                size,
-                size,
-                (0 until size).flatMap { i ->
-                    List(size) { j ->
-                        when {
-                            i < n && j < n -> problem.q(i, j)
-                            i < n -> rows[j - n].terms[i] ?: Rational.ZERO
-                            j < n -> rows[i - n].terms[j] ?: Rational.ZERO
-                            else -> Rational.ZERO
-                        }
-                    }
-                },
-            )
-        return GaussianElimination.solve(matrix, gradient.map { -it } + List(rows.size) { Rational.ZERO }).particular
+        return QuadraticKkt.solve(problem, rows, gradient.map { -it }, List(rows.size) { Rational.ZERO })
     }
 
     /** Finds descent in a zero-curvature direction when KKT is singular. */
