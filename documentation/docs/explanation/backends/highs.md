@@ -62,18 +62,19 @@ the mandatory constructor limit of the OR-Tools wrapper. All set relative and ab
 
 ## Native test provisioning
 
-`./gradlew :solve-highs:extractHighsNative` extracts the host library from the pinned OR-Tools Maven runtime
-artifact. `:solve-highs:linuxX64Test` and `:solve-auto:linuxX64Test` depend on extraction and set
-`KT_CONSTRAINTS_HIGHS_LIBRARY` automatically, following the Z3 Native test setup. The test task checks that the
-real-engine report was produced, so an unavailable library cannot silently remove contract coverage.
-The corresponding macOS Arm64 and Windows x64 tasks use their matching runtime artifacts.
+`./gradlew :solve-highs:provisionHighsNative` downloads HiGHS **1.16.0** for the host (Linux x64, macOS Arm64 or
+Windows x64) from the JuliaBinaryWrappers releases, together with the runtime libraries it loads from beside itself
+(libblastrampoline everywhere, zlib on macOS and Windows, the GCC runtime on Windows), and checks each archive's
+SHA-256. The Native and JVM tests of `:solve-highs` and `:solve-auto` depend on it and set
+`KT_CONSTRAINTS_HIGHS_LIBRARY` to `solve-highs/build/highs-native/<target>/lib/libhighs.so.1.16.0`
+(`lib/libhighs.dylib` on macOS, `bin/libhighs.dll` on Windows), unless that variable is already set. The Native test
+task checks that the real-engine report was produced, so an unavailable library cannot silently remove contract
+coverage. Provisioning is test setup, not an application installation step.
 
-On Linux the library is `solve-highs/build/highs-native/linuxX64/libhighs.so.1`. The pinned OR-Tools
-9.15.6755 artifact reports HiGHS **1.12.0**. Its `ldd` dependencies on the verified Linux host are only system
-libraries (`libpthread`, `libstdc++`, `libm`, `libgcc_s`, `libc` and the dynamic loader); no sibling library is
-needed there. Extraction retains the artifact's siblings for hosts whose library loader needs them. Native applications
-must still provision their own library or explicitly point to the extracted test library; extraction is test setup,
-not an application installation step.
+On the JVM, `highs/direct` falls back to the HiGHS **1.12.0** that the pinned OR-Tools 9.15.6755 runtime bundles when
+`KT_CONSTRAINTS_HIGHS_LIBRARY` is unset; that version cannot interrupt a running QP. A configured library shares its
+`libhighs` soname with OR-Tools' copy, so the route first loads OR-Tools' native libraries, binding their HiGHS, and
+then opens its own library with local symbol scope; both versions then coexist in one process.
 
 Automatic defaults register `highs/direct` after `highs/or-tools` on JVM, and the Wasm and Native routes after
 Kotlin and before Z3 on their platforms. The JVM benchmark orders await a separate benchmark run. JS loading omits a module that

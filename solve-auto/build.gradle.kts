@@ -110,21 +110,23 @@ mapOf("linuxX64" to "libz3.so", "macosArm64" to "libz3.dylib", "mingwX64" to "li
         }
 }
 
-mapOf("linuxX64" to "libhighs.so.1", "macosArm64" to "libhighs.1.dylib", "mingwX64" to "highs.dll").forEach { (target, library) ->
-    tasks
-        .withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>()
-        .matching { it.name == "${target}Test" }
-        .configureEach {
-            if (System.getenv("KT_CONSTRAINTS_HIGHS_LIBRARY").isNullOrEmpty()) {
-                dependsOn(":solve-highs:extractHighsNative")
-                environment(
-                    "KT_CONSTRAINTS_HIGHS_LIBRARY",
-                    project(":solve-highs")
-                        .layout.buildDirectory
-                        .file("highs-native/$target/$library")
-                        .get()
-                        .asFile.absolutePath,
-                )
+// Same provisioned HiGHS as :solve-highs (see provisionHighsNative there), for highs/native and JVM highs/direct.
+evaluationDependsOn(":solve-highs")
+project(":solve-highs").let { highs ->
+    if (highs.extra.has("highsTarget") && System.getenv("KT_CONSTRAINTS_HIGHS_LIBRARY").isNullOrEmpty()) {
+        val target = highs.extra["highsTarget"] as String
+
+        @Suppress("UNCHECKED_CAST")
+        val library = highs.extra["highsLibrary"] as Provider<String>
+        tasks
+            .matching { it.name == "${target}Test" || it.name == "jvmTest" }
+            .configureEach {
+                dependsOn(":solve-highs:provisionHighsNative")
+                when (this) {
+                    is Test -> environment("KT_CONSTRAINTS_HIGHS_LIBRARY", library.get())
+                    is org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest ->
+                        environment("KT_CONSTRAINTS_HIGHS_LIBRARY", library.get())
+                }
             }
-        }
+    }
 }
