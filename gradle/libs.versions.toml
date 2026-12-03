@@ -15,8 +15,10 @@ highsJs = "1.16.0"
 ortools = "9.15.6755"
 choco = "6.0.2"
 ojalgo = "57.7.0"
+jna = "5.19.1"
 
 [libraries]
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 kotest-framework-engine = { module = "io.kotest:kotest-framework-engine", version.ref = "kotest" }

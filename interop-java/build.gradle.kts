@@ -9,6 +9,7 @@ dependencies {
     testImplementation(project(":solve-cpsat"))
     testImplementation(project(":solve-kotlin"))
     testImplementation(project(":solve-mip"))
+    testImplementation(project(":solve-highs"))
     testImplementation(project(":solve-z3"))
     testImplementation(project(":solve-auto"))
     testImplementation(libs.kotest.runner.junit5)

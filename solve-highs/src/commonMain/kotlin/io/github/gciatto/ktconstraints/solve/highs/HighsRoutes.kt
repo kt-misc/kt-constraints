@@ -17,6 +17,9 @@ object HighsRoutes {
             SolverCapability.CONVEX_QP,
         )
 
+    /** `highs/direct`: the HiGHS C API on the JVM through JNA. */
+    val DIRECT: SolverDescriptor = SolverDescriptor("highs", "direct", CAPABILITIES)
+
     /** `highs/native`: the HiGHS C API on Kotlin/Native, loaded at run time. */
     val NATIVE: SolverDescriptor = SolverDescriptor("highs", "native", CAPABILITIES)
 

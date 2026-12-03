@@ -11,6 +11,12 @@ kotlin {
         commonTest {
             dependencies { implementation(project(":test-solve")) }
         }
+        jvmMain {
+            dependencies {
+                implementation(libs.jna)
+                runtimeOnly(libs.ortools.java)
+            }
+        }
         jsMain {
             dependencies { implementation(npm("highs", libs.versions.highsJs.get())) }
         }
@@ -78,4 +84,10 @@ highsNativeHost?.let { (target, directory, library) ->
                 }
             }
         }
+}
+
+// Selecting another C library must rerun the contracts, even when the Kotlin sources have not changed.
+tasks.named<org.gradle.api.tasks.testing.Test>("jvmTest") {
+    inputs.property("highsLibrary", providers.environmentVariable("KT_CONSTRAINTS_HIGHS_LIBRARY").orElse("ortools-bundled"))
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }

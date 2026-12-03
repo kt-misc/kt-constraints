@@ -23,6 +23,7 @@ kotlin {
                 implementation(project(":solve-cpsat"))
                 implementation(project(":solve-mip"))
                 implementation(project(":solve-ojalgo"))
+                implementation(project(":solve-highs"))
                 implementation(project(":solve-minizinc"))
             }
         }

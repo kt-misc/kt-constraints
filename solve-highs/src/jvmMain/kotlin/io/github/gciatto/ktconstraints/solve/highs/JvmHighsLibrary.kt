@@ -1,0 +1,83 @@
+package io.github.gciatto.ktconstraints.solve.highs
+
+import com.sun.jna.FunctionMapper
+import com.sun.jna.Library
+import com.sun.jna.Native
+import com.sun.jna.NativeLibrary
+import com.sun.jna.Platform
+import java.net.JarURLConnection
+import java.nio.file.Files
+import java.nio.file.Path
+
+/** Process-wide loading of one C library, with OR-Tools' runtime resources as the default. */
+internal object JvmHighsLibrary {
+    private var loadedPath: String? = null
+    private var library: HighsCapi? = null
+
+    val defaultPath: String
+        get() = System.getenv("KT_CONSTRAINTS_HIGHS_LIBRARY")?.takeIf { it.isNotEmpty() } ?: "ortools-bundled"
+
+    val api: HighsCapi get() = checkNotNull(library) { "HiGHS has not been loaded" }
+
+    /** Returns an availability reason, including extraction and linkage failures, without throwing. */
+    @Synchronized
+    fun load(path: String): String? {
+        val loaded = loadedPath
+        return when {
+            loaded == path -> null
+            loaded != null -> "HiGHS is already loaded from $loaded; one library per process"
+            else ->
+                runCatching {
+                    val resolved = if (path == "ortools-bundled") bundled() else path
+                    val symbols = NativeLibrary.getInstance(resolved)
+                    HighsCapi::class.java.declaredMethods.forEach { symbols.getFunction("Highs_${it.name}") }
+                    val api =
+                        Native.load(
+                            resolved,
+                            HighsCapi::class.java,
+                            mapOf(Library.OPTION_FUNCTION_MAPPER to FunctionMapper { _, method -> "Highs_${method.name}" }),
+                        )
+                    api.version()
+                    library = api
+                    loadedPath = path
+                }.exceptionOrNull()?.let { "Cannot load HiGHS from $path: ${it.message}" }
+        }
+    }
+
+    fun version(): String = api.version()
+
+    /** Extract siblings too: the native loader resolves dependent libraries beside libhighs. */
+    private fun bundled(): String {
+        val prefix = Platform.RESOURCE_PREFIX
+        val name =
+            when (prefix) {
+                "linux-x86-64" -> "libhighs.so.1"
+                "darwin-aarch64" -> "libhighs.1.dylib"
+                "win32-x86-64" -> "highs.dll"
+                else -> error("OR-Tools does not bundle HiGHS for $prefix")
+            }
+        val directory = "ortools-$prefix/"
+        val resource =
+            checkNotNull(javaClass.classLoader.getResource(directory + name)) {
+                "OR-Tools runtime resource $directory$name is missing"
+            }
+        if (resource.protocol == "file") return Path.of(resource.toURI()).toString()
+        val connection = (resource.openConnection() as JarURLConnection).apply { useCaches = false }
+        val target =
+            Files
+                .createTempDirectory("kt-constraints-highs-")
+                .toFile()
+                .apply { deleteOnExit() }
+                .toPath()
+        connection.jarFile.use { jar ->
+            jar.entries().asSequence().filter { !it.isDirectory && it.name.startsWith(directory) }.forEach { entry ->
+                val relative = entry.name.removePrefix(directory)
+                check('/' !in relative && '\\' !in relative) { "Unexpected nested OR-Tools runtime resource: ${entry.name}" }
+                val output = target.resolve(relative)
+                jar.getInputStream(entry).use { Files.copy(it, output) }
+                output.toFile().deleteOnExit()
+            }
+        }
+        return target.resolve(name).toString()
+    }
+}
