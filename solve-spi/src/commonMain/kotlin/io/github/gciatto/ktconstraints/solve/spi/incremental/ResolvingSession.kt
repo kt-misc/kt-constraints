@@ -7,12 +7,19 @@ import io.github.gciatto.ktconstraints.model.Objective
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.incremental.CheckResult
+import io.github.gciatto.ktconstraints.solve.incremental.CheckStatus
 import io.github.gciatto.ktconstraints.solve.incremental.Checkpoint
 import io.github.gciatto.ktconstraints.solve.incremental.IncrementalSession
 import io.github.gciatto.ktconstraints.solve.result.SolveResult
+import io.github.gciatto.ktconstraints.solve.result.SolveStatus
+import io.github.gciatto.ktconstraints.solve.result.TerminationReason
 import io.github.gciatto.ktconstraints.solve.spi.managed.CheckpointStack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -67,7 +74,7 @@ class ResolvingSession(
         options: SolveOptions,
     ): CheckResult =
         exclusive {
-            searching {
+            searching(CheckResult(CheckStatus.UNKNOWN, null, descriptor, TerminationReason.CANCELLED)) {
                 val temporary = assumptions.toList()
                 val snapshot = snapshot(temporary, null)
                 val result = checkSnapshot?.invoke(snapshot, options) ?: asCheckResult(solve(snapshot, options))
@@ -88,7 +95,9 @@ class ResolvingSession(
         options: SolveOptions,
     ): SolveResult =
         exclusive {
-            searching { solve(snapshot(assumptions.toList(), objective), options) }
+            searching(SolveResult(SolveStatus.UNKNOWN, null, descriptor, TerminationReason.CANCELLED)) {
+                solve(snapshot(assumptions.toList(), objective), options)
+            }
         }
 
     private fun snapshot(
@@ -103,15 +112,25 @@ class ResolvingSession(
         }
     }
 
-    private suspend fun <R> searching(action: suspend () -> R): R =
+    /** Runs [action] as a child that [close] cancels; the caller then gets [cancelled] unless it was cancelled itself. */
+    private suspend fun <R> searching(
+        cancelled: R,
+        action: suspend () -> R,
+    ): R =
         coroutineScope {
-            val job = requireNotNull(coroutineContext[Job])
-            running.store(job)
+            val call = async { action() }
+            running.store(call)
             try {
-                if (closed.load()) job.cancel()
-                action()
+                if (closed.load()) call.cancel()
+                try {
+                    call.await()
+                } catch (stopped: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    if (!closed.load()) throw stopped
+                    cancelled
+                }
             } finally {
-                running.compareAndSet(job, null)
+                running.compareAndSet(call, null)
             }
         }
 
