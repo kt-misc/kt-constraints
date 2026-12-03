@@ -17,8 +17,8 @@ import io.github.gciatto.ktconstraints.solve.spi.support.SupportReport
  * A backend that picks, per model, among [backends]: it ranks the eligible ones by [policy] on [platform] and runs
  * them with [strategy]. Its solvers answer with the descriptor of the route that produced each result, list every
  * skipped or failed route in the result's metadata messages, and report `UNKNOWN` from this backend's own
- * descriptor (`auto/fallback` or `auto/race`) when no route answers. Enumerations and incremental sessions go to the
- * best route offering them. Closing it closes [backends], which own loaded runtimes.
+ * descriptor (`auto/fallback` or `auto/race`) when no route answers. Enumerations use the best eligible route;
+ * session calls rank each active snapshot and follow the same strategy. Closing it closes [backends], which own loaded runtimes.
  */
 class AutoBackend(
     backends: List<SolverBackend>,
@@ -32,7 +32,7 @@ class AutoBackend(
     /** The routes this backend chooses among, in tie-breaking order. */
     val registry: SolverRegistry = SolverRegistry.of(this.backends)
 
-    /** `auto/<strategy>`, with the batch and session capabilities that at least one route declares. */
+    /** `auto/<strategy>`, with delegated batch capabilities and sessions over eligible routes. */
     override val descriptor: SolverDescriptor =
         SolverDescriptor(
             ENGINE,
@@ -40,7 +40,17 @@ class AutoBackend(
             this.backends
                 .flatMap { it.descriptor.capabilities }
                 .filter { it in DELEGATED_CAPABILITIES }
-                .toSet(),
+                .toSet()
+                .let { capabilities ->
+                    capabilities +
+                        if (SolverCapability.OPTIMIZATION in capabilities) {
+                            setOf(SolverCapability.INCREMENTAL_ASSERTIONS, SolverCapability.INCREMENTAL_OPTIMIZATION)
+                        } else if (SolverCapability.SATISFACTION in capabilities) {
+                            setOf(SolverCapability.INCREMENTAL_ASSERTIONS)
+                        } else {
+                            emptySet()
+                        }
+                },
         )
 
     override fun availability(): BackendAvailability {
@@ -79,6 +89,7 @@ class AutoBackend(
                 SolverCapability.BITVECTORS,
                 SolverCapability.GLOBAL_CONSTRAINTS,
                 SolverCapability.INCREMENTAL_ASSERTIONS,
+                SolverCapability.INCREMENTAL_OPTIMIZATION,
                 SolverCapability.BACKTRACKING,
                 SolverCapability.ASSUMPTIONS,
                 SolverCapability.UNSAT_CORES,

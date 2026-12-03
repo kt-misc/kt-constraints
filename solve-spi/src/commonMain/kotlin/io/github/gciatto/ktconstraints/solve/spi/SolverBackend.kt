@@ -1,10 +1,12 @@
 package io.github.gciatto.ktconstraints.solve.spi
-
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.ConstraintSolver
+import io.github.gciatto.ktconstraints.solve.NumericTolerance
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.incremental.IncrementalConstraintSolver
+import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
+import io.github.gciatto.ktconstraints.solve.spi.incremental.ResolvingSolver
 import io.github.gciatto.ktconstraints.solve.spi.support.SupportReport
 
 /**
@@ -40,10 +42,12 @@ inline fun <R> SolverBackend.withSolver(block: (ConstraintSolver) -> R): R = cre
 /** Creates a solver that opens incremental sessions, runs [block] on it and closes it, also when [block] fails. */
 inline fun <R> SolverBackend.withIncrementalSolver(block: (IncrementalConstraintSolver) -> R): R = createIncrementalSolver().use(block)
 
-/** Creates a solver that opens incremental sessions, or throws [UnsupportedOperationException] when the route has none. */
+/** Creates native incremental sessions where available, or adapts batch solving with owned assertion snapshots. */
 fun SolverBackend.createIncrementalSolver(): IncrementalConstraintSolver {
     val solver = createSolver()
     if (solver is IncrementalConstraintSolver) return solver
-    solver.close()
-    throw UnsupportedOperationException("${descriptor.id} does not support incremental sessions")
+    return ResolvingSolver(solver) { model ->
+        val report = support(model, SolveOptions(numericTolerance = NumericTolerance()))
+        if (!report.isSupported) throw UnsupportedModelException(report)
+    }
 }

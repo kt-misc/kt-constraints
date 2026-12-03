@@ -1,9 +1,12 @@
 package io.github.gciatto.ktconstraints.solve.spi.managed
 import io.github.gciatto.ktconstraints.model.ConstraintModel
-import io.github.gciatto.ktconstraints.solve.ConstraintSolver
+import io.github.gciatto.ktconstraints.solve.NumericTolerance
 import io.github.gciatto.ktconstraints.solve.SolveOptions
+import io.github.gciatto.ktconstraints.solve.incremental.IncrementalConstraintSolver
+import io.github.gciatto.ktconstraints.solve.incremental.IncrementalSession
 import io.github.gciatto.ktconstraints.solve.result.SolveResult
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
+import io.github.gciatto.ktconstraints.solve.spi.incremental.ResolvingSession
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.solve.stream.SolutionStream
 import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
@@ -15,7 +18,38 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * first solution, optimization reads until the stream completes.
  */
 @OptIn(ExperimentalAtomicApi::class)
-abstract class ManagedConstraintSolver : ConstraintSolver {
+abstract class ManagedConstraintSolver : IncrementalConstraintSolver {
+    private val resolvingSessions = AtomicReference(emptySet<ResolvingSession>())
+
+    override fun openSession(model: ConstraintModel): IncrementalSession {
+        check(!isClosed) { "Solver is closed" }
+        lateinit var session: ResolvingSession
+        session =
+            ResolvingSession(
+                model,
+                descriptor,
+                validate = { snapshot ->
+                    openStream(snapshot, SolveOptions(numericTolerance = NumericTolerance()), {}).close()
+                },
+                solve = ::solve,
+                onClosed = {
+                    while (true) {
+                        val current = resolvingSessions.load()
+                        if (resolvingSessions.compareAndSet(current, current - session)) break
+                    }
+                },
+            )
+        while (true) {
+            val current = resolvingSessions.load()
+            if (resolvingSessions.compareAndSet(current, current + session)) break
+        }
+        if (isClosed) {
+            session.close()
+            error("Solver is closed")
+        }
+        return session
+    }
+
     private val state = AtomicReference(SolverState())
 
     /** Creates a cold stream; [onClosed] removes it from this solver's active resources. */
@@ -74,6 +108,7 @@ abstract class ManagedConstraintSolver : ConstraintSolver {
             if (state.compareAndSet(current, SolverState(closed = true))) {
                 var failure: Throwable? = null
                 try {
+                    resolvingSessions.load().forEach { it.close() }
                     onClose()
                 } catch (problem: Throwable) {
                     failure = problem

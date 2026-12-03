@@ -84,6 +84,8 @@ class OrToolsMipBackend private constructor(
                 setOf(
                     SolverCapability.SATISFACTION,
                     SolverCapability.OPTIMIZATION,
+                    SolverCapability.INCREMENTAL_ASSERTIONS,
+                    SolverCapability.INCREMENTAL_OPTIMIZATION,
                     SolverCapability.INTEGER_ARITHMETIC,
                     SolverCapability.GLOBAL_CONSTRAINTS,
                     SolverCapability.REAL_ARITHMETIC,

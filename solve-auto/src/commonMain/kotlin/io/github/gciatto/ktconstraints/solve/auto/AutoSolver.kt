@@ -1,18 +1,19 @@
 package io.github.gciatto.ktconstraints.solve.auto
-
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.ConstraintSolver
+import io.github.gciatto.ktconstraints.solve.NumericTolerance
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.incremental.IncrementalConstraintSolver
 import io.github.gciatto.ktconstraints.solve.incremental.IncrementalSession
 import io.github.gciatto.ktconstraints.solve.result.SolveResult
-import io.github.gciatto.ktconstraints.solve.spi.createIncrementalSolver
+import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
+import io.github.gciatto.ktconstraints.solve.spi.incremental.ResolvingSession
 import io.github.gciatto.ktconstraints.solve.stream.SolutionStream
 
 /**
  * Solver of an [AutoBackend]: batch solves run the portfolio, enumeration goes to the best enumerating route, and
- * each session goes to the best route with incremental assertions.
+ * sessions rank each active snapshot and retain eligible native route sessions across calls.
  */
 internal class AutoSolver(
     override val descriptor: SolverDescriptor,
@@ -46,8 +47,40 @@ internal class AutoSolver(
 
     override fun openSession(model: ConstraintModel): IncrementalSession {
         check(!closed) { "Solver is closed" }
-        val solver = portfolio.sessionRoute(model).createIncrementalSolver()
-        val session = runCatching { OwningSession(solver.openSession(model), solver) }.onFailure { solver.close() }.getOrThrow()
+        val routes = SessionRoutes()
+        val session =
+            ResolvingSession(
+                model,
+                descriptor,
+                validate = { snapshot ->
+                    val report =
+                        portfolio.support(
+                            snapshot,
+                            SolveOptions(
+                                timeoutMillis = 10_000,
+                                numericTolerance =
+                                    io.github.gciatto.ktconstraints.solve
+                                        .NumericTolerance(),
+                            ),
+                        )
+                    if (!report.isSupported) throw UnsupportedModelException(report)
+                },
+                solve = { snapshot, options ->
+                    when (strategy) {
+                        AutoStrategy.Fallback -> portfolio.fallback(snapshot, options, routes)
+                        is AutoStrategy.Race -> portfolio.race(snapshot, options, strategy.parallelism, routes)
+                    }
+                },
+                onClosed = routes::close,
+                checkSnapshot = { snapshot, options ->
+                    val result =
+                        when (strategy) {
+                            AutoStrategy.Fallback -> portfolio.fallback(snapshot, options, routes)
+                            is AutoStrategy.Race -> portfolio.race(snapshot, options, strategy.parallelism, routes)
+                        }
+                    routes.checked(result)
+                },
+            )
         owned += session
         return session
     }
@@ -56,20 +89,6 @@ internal class AutoSolver(
         if (closed) return
         closed = true
         owned.forEach { it.close() }
-    }
-
-    /** A route's session that also closes the route's solver. */
-    private class OwningSession(
-        private val session: IncrementalSession,
-        private val solver: ConstraintSolver,
-    ) : IncrementalSession by session {
-        override fun close() {
-            try {
-                session.close()
-            } finally {
-                solver.close()
-            }
-        }
     }
 
     /** A route's stream that also closes the route's solver. */

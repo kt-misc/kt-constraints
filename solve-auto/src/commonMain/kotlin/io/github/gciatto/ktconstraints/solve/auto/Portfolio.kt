@@ -43,13 +43,14 @@ internal class Portfolio(
     suspend fun fallback(
         model: ConstraintModel,
         options: SolveOptions = SolveOptions.DEFAULT,
+        sessionRoutes: SessionRoutes? = null,
     ): SolveResult {
         val notes = mutableListOf<String>()
         val deadline = Deadline(options.timeoutMillis)
         val (routed, candidates) = route(model, options, notes)
         for (candidate in candidates) {
             if (deadline.expired) break
-            when (val attempt = attempt(candidate.backend, routed, options.copy(timeoutMillis = deadline.remaining()))) {
+            when (val attempt = attempt(candidate.backend, routed, options.copy(timeoutMillis = deadline.remaining()), sessionRoutes)) {
                 is Attempt.Answer ->
                     if (attempt.result.status ==
                         SolveStatus.UNKNOWN
@@ -73,6 +74,7 @@ internal class Portfolio(
         model: ConstraintModel,
         options: SolveOptions = SolveOptions.DEFAULT,
         parallelism: Int,
+        sessionRoutes: SessionRoutes? = null,
     ): SolveResult {
         val notes = mutableListOf<String>()
         val deadline = Deadline(options.timeoutMillis)
@@ -88,7 +90,7 @@ internal class Portfolio(
                     if (deadline.expired) return false
                     val candidate = queue.removeFirstOrNull() ?: return false
                     val budget = options.copy(timeoutMillis = deadline.remaining())
-                    jobs += launch { outcomes.send(attempt(candidate.backend, routed, budget)) }
+                    jobs += launch { outcomes.send(attempt(candidate.backend, routed, budget, sessionRoutes)) }
                     return true
                 }
 
@@ -180,9 +182,10 @@ internal class Portfolio(
         backend: SolverBackend,
         model: ConstraintModel,
         options: SolveOptions,
+        sessionRoutes: SessionRoutes?,
     ): Attempt =
         try {
-            Attempt.Answer(backend.withSolver { it.solve(model, options) })
+            Attempt.Answer(sessionRoutes?.solve(backend, model, options) ?: backend.withSolver { it.solve(model, options) })
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (

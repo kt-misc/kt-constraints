@@ -14,13 +14,14 @@ import io.github.gciatto.ktconstraints.solve.incremental.IncrementalSession
 import io.github.gciatto.ktconstraints.solve.kotlin.KotlinConfiguration
 import io.github.gciatto.ktconstraints.solve.kotlin.KotlinSupport
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.LinearPrograms
+import io.github.gciatto.ktconstraints.solve.kotlin.qp.QuadraticPrograms
 import io.github.gciatto.ktconstraints.solve.kotlin.search.SearchBudget
 import io.github.gciatto.ktconstraints.solve.kotlin.search.SearchStopped
 import io.github.gciatto.ktconstraints.solve.result.SolveResult
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.solve.spi.incremental.SessionModels
+import io.github.gciatto.ktconstraints.solve.spi.incremental.asCheckResult
 import io.github.gciatto.ktconstraints.solve.spi.managed.CheckpointStack
-import io.github.gciatto.ktconstraints.solve.stream.forEachSolution
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -41,8 +42,8 @@ internal class KotlinSession(
     private val known = model.variables.toMutableSet()
     private var engine: KotlinEngine? = null
 
-    /** The branch-and-bound stream of an optimization in progress, so that closing the session cancels it. */
-    private val linear = AtomicReference<KotlinLinearStream?>(null)
+    /** The batch solver of a snapshot in progress, so closing the session cancels its streams. */
+    private val snapshotSolver = AtomicReference<KotlinSolver?>(null)
 
     override fun declare(variable: Variable) =
         exclusive {
@@ -72,12 +73,16 @@ internal class KotlinSession(
 
     override suspend fun check(
         assumptions: List<BoolExpr>,
-        timeoutMillis: Long?,
+        options: SolveOptions,
     ): CheckResult =
         exclusive {
-            require(timeoutMillis == null || timeoutMillis >= 0)
+            val timeoutMillis = options.timeoutMillis
             val temporary = assumptions.toList()
             requireAccepted(temporary)
+            if (options != SolveOptions(timeoutMillis = timeoutMillis)) {
+                val snapshot = SessionModels.of(model, declarations.flatten(), frames.flatten().map { it.expression } + temporary, null)
+                return@exclusive asCheckResult(solveSnapshot(snapshot, options))
+            }
             val budget = SearchBudget(timeoutMillis, configuration.workLimit) { closed.load() }
             try {
                 budget.poll()
@@ -89,8 +94,8 @@ internal class KotlinSession(
         }
 
     /**
-     * Linear snapshots (real objectives, and integer ones over linear constraints) go to branch and bound, as batch
-     * solves do; any other integer objective is bisected on the session's own engine, with each bound an assumption,
+     * Linear and convex quadratic snapshots go through the batch optimization streams, as batch
+     * solves do; any other integer objective with default search options is bisected on the session's own engine, with each bound an assumption,
      * so compiled definitions and learned clauses carry over to later checks and optimizations.
      * Branch and bound deliberately starts afresh on each call: keeping the exact tableau between calls was measured to
      * be 2x slower on facility location and 20x slower on dense LPs, because exact pivots from a warm basis carry the
@@ -99,18 +104,19 @@ internal class KotlinSession(
     override suspend fun optimize(
         objective: Objective,
         assumptions: List<BoolExpr>,
-        timeoutMillis: Long?,
+        options: SolveOptions,
     ): SolveResult =
         exclusive {
-            require(timeoutMillis == null || timeoutMillis >= 0)
+            val timeoutMillis = options.timeoutMillis
             val temporary = assumptions.toList()
             requireAccepted(temporary)
             val declared = declarations.flatten()
             val snapshot = SessionModels.of(model, declared, frames.flatten().map { it.expression } + temporary, objective)
-            if (LinearPrograms.handles(snapshot)) {
-                val report = LinearPrograms.report(snapshot)
-                if (!report.isSupported) throw UnsupportedModelException(report)
-                return@exclusive optimizeLinear(snapshot, timeoutMillis)
+            if (LinearPrograms.handles(snapshot) ||
+                QuadraticPrograms.translate(snapshot) != null ||
+                options != SolveOptions(timeoutMillis = timeoutMillis)
+            ) {
+                return@exclusive solveSnapshot(snapshot, options)
             }
             val report = KotlinSupport.report(snapshot)
             if (!report.isSupported) throw UnsupportedModelException(report)
@@ -125,18 +131,18 @@ internal class KotlinSession(
             }
         }
 
-    private suspend fun optimizeLinear(
+    private suspend fun solveSnapshot(
         snapshot: ConstraintModel,
-        timeoutMillis: Long?,
+        options: SolveOptions,
     ): SolveResult {
-        val stream = KotlinLinearStream(snapshot, SolveOptions(timeoutMillis = timeoutMillis), descriptor, {}, configuration.workers)
-        linear.store(stream)
+        val solver = KotlinSolver(descriptor, configuration)
+        snapshotSolver.store(solver)
         try {
-            if (closed.load()) stream.cancel()
-            return stream.forEachSolution {}
+            check(!closed.load()) { "Session is closed" }
+            return solver.solve(snapshot, options)
         } finally {
-            linear.store(null)
-            stream.close()
+            snapshotSolver.store(null)
+            solver.close()
         }
     }
 
@@ -192,7 +198,7 @@ internal class KotlinSession(
 
     override fun close() {
         if (closed.compareAndSet(false, true)) {
-            linear.load()?.cancel()
+            snapshotSolver.load()?.close()
             onClosed(this)
         }
         // The active coroutine owns arrays until its checkpoint observes close; clearing them here would race.

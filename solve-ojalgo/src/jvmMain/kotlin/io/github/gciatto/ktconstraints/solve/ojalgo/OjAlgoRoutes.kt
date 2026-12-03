@@ -14,6 +14,8 @@ object OjAlgoRoutes {
             setOf(
                 SolverCapability.SATISFACTION,
                 SolverCapability.OPTIMIZATION,
+                SolverCapability.INCREMENTAL_ASSERTIONS,
+                SolverCapability.INCREMENTAL_OPTIMIZATION,
                 SolverCapability.INTEGER_ARITHMETIC,
                 SolverCapability.REAL_ARITHMETIC,
                 SolverCapability.FLOATING_POINT_REALS,
