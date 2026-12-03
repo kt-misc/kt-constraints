@@ -33,7 +33,7 @@ fun linearProgrammingContract(
 ) = funSpec {
     val options = if (tolerance == null) SolveOptions.DEFAULT else SolveOptions(numericTolerance = tolerance)
     if (mixedInteger) {
-        include(interruptionContract(cancellationUnsupported, "milp", options, { interruptionModel("milp") }, create))
+        include(interruptionContract(cancellationUnsupported, "milp", options, { interruptionModel("milp") }, create = create))
     }
     withTests(nameFn = { "linear-contract/${it.name}" }, LINEAR_CASES) { case ->
         val model = ConstraintModel.of(case.build)

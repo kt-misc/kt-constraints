@@ -24,13 +24,14 @@ import kotlin.time.TimeSource
 
 /**
  * Running-search lifecycle checks, shared by every route. [cancellationUnsupported] names the upstream limitation
- * when an engine cannot stop its CPU work on cancellation or closure; [family], [model] and [options] select a capability-specific workload; that route must still meet the running timeout contract.
+ * when an engine cannot stop its CPU work on cancellation, and [closureUnsupported] when it cannot on solver closure; [family], [model] and [options] select a capability-specific workload; that route must still meet the running timeout contract.
  */
 fun interruptionContract(
     cancellationUnsupported: String? = null,
     family: String = "integer",
     options: SolveOptions = SolveOptions.DEFAULT,
     model: () -> ConstraintModel = { interruptionModel() },
+    closureUnsupported: String? = null,
     create: () -> ConstraintSolver,
 ) = funSpec {
     test("interruption/$family/workload-runs-for-five-seconds") {
@@ -72,8 +73,8 @@ fun interruptionContract(
             create().use { it.solve(ConstraintModel.empty()).status shouldBe SolveStatus.FEASIBLE }
         }
 
-    test("interruption/$family/close-solver-stops-running-stream${cancellationUnsupported?.let { "/unsupported: $it" }.orEmpty()}")
-        .config(enabled = cancellationUnsupported == null) {
+    test("interruption/$family/close-solver-stops-running-stream${closureUnsupported?.let { "/unsupported: $it" }.orEmpty()}")
+        .config(enabled = closureUnsupported == null) {
             val model = model()
             create().use { solver ->
                 solver.solutions(model, options.copy(timeoutMillis = 10_000)).use { stream ->

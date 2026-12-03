@@ -49,12 +49,14 @@ class HighsDirectSpec :
         JvmHighsLibrary.load(JvmHighsLibrary.defaultPath) shouldBe null
         val version = JvmHighsLibrary.version()
         val (major, minor) = version.split('.').map { it.toIntOrNull() ?: 0 } + listOf(0, 0)
+        val unsupported = "HiGHS $version has no QP interrupt callback".takeIf { major == 1 && minor < 16 }
         include(
             interruptionContract(
-                cancellationUnsupported = "HiGHS $version has no QP interrupt callback".takeIf { major == 1 && minor < 16 },
+                cancellationUnsupported = unsupported,
                 family = "qp",
                 options = SolveOptions(numericTolerance = NumericTolerance()),
                 model = { continuousQpInterruptionModel() },
+                closureUnsupported = unsupported,
             ) { HighsDirectBackend().createSolver() },
         )
 
