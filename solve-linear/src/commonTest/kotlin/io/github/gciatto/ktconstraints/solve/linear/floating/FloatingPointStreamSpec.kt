@@ -13,10 +13,50 @@ import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.ExperimentalTime
+import kotlin.time.TestTimeSource
 
 /** Unknown execution evidence never becomes a mathematical proof. */
+@OptIn(ExperimentalTime::class)
 class FloatingPointStreamSpec :
     FunSpec({
+        for (translationMillis in listOf(40L, 100L, 120L)) {
+            test("translation consumes the solve budget: $translationMillis ms") {
+                val model = ConstraintModel.empty()
+                val clock = TestTimeSource()
+                var received: Long? = null
+                val run =
+                    object : FloatingPointRun {
+                        override suspend fun run(
+                            program: QuadraticProgram,
+                            timeoutMillis: Long?,
+                        ): FloatingPointOutcome {
+                            received = timeoutMillis
+                            return FloatingPointOutcome(FloatingPointStatus.TIME_LIMIT, null)
+                        }
+
+                        override fun interrupt() = Unit
+                    }
+                FloatingPointStream(
+                    model = model,
+                    translate = {
+                        clock += translationMillis.milliseconds
+                        QuadraticProgram.of(model)
+                    },
+                    options = SolveOptions(timeoutMillis = 100),
+                    descriptor = SolverDescriptor("test", "direct", emptySet()),
+                    run = run,
+                    started = clock.markNow(),
+                    onClosed = {},
+                ).use { stream ->
+                    val result = stream.next().shouldBeInstanceOf<SolveCompleted>().result
+                    result.status shouldBe SolveStatus.UNKNOWN
+                    result.terminationReason shouldBe TerminationReason.TIMEOUT
+                    received shouldBe if (translationMillis < 100) 100 - translationMillis else null
+                }
+            }
+        }
         for (withIncumbent in listOf(false, true)) {
             test("other status with incumbent $withIncumbent carries no proof") {
                 val model =
@@ -38,11 +78,11 @@ class FloatingPointStreamSpec :
                     }
                 FloatingPointStream(
                     model,
-                    QuadraticProgram.of(model),
+                    { QuadraticProgram.of(model) },
                     SolveOptions.DEFAULT,
                     SolverDescriptor("test", "direct", emptySet()),
                     run,
-                    {},
+                    onClosed = {},
                 ).use { stream ->
                     if (withIncumbent) stream.next().shouldBeInstanceOf<SolutionFound>()
                     val result = stream.next().shouldBeInstanceOf<SolveCompleted>().result

@@ -17,6 +17,9 @@ class ConvexitySpec :
 
         withTests(
             nameFn = { "convexity/classifies/${it.name}" },
+            Case("diagonal-mixed-signs", mapOf((0 to 0) to 1, (1 to 1) to -1), Convexity.INDEFINITE),
+            Case("diagonal-explicit-zeros", mapOf((0 to 0) to 0, (1 to 1) to -1), Convexity.CONCAVE),
+            Case("diagonal-zero-coupling", mapOf((0 to 0) to 1, (0 to 1) to 0, (1 to 1) to 1), Convexity.STRICTLY_CONVEX),
             Case("zero", emptyMap(), Convexity.LINEAR),
             Case("positive-definite", mapOf((0 to 0) to 6, (0 to 1) to 4, (1 to 1) to 10), Convexity.STRICTLY_CONVEX),
             Case("singular-semidefinite", mapOf((0 to 0) to 1, (0 to 1) to 1, (1 to 1) to 1), Convexity.CONVEX),
