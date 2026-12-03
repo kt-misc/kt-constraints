@@ -1,5 +1,6 @@
 package io.github.gciatto.ktconstraints.solve.highs
 
+import com.google.ortools.Loader
 import com.sun.jna.FunctionMapper
 import com.sun.jna.Library
 import com.sun.jna.Native
@@ -11,6 +12,12 @@ import java.nio.file.Path
 
 /** Process-wide loading of one C library, with OR-Tools' runtime resources as the default. */
 internal object JvmHighsLibrary {
+    private const val RTLD_LAZY = 0x1
+    private const val RTLD_LOCAL_MACOS = 0x4 // Zero on Linux.
+
+    /** RTLD_LAZY | RTLD_LOCAL: keeps this library's symbols from interposing on OR-Tools' own HiGHS. */
+    private val LOCAL_OPEN_FLAGS = if (Platform.isMac()) RTLD_LAZY or RTLD_LOCAL_MACOS else RTLD_LAZY
+
     private var loadedPath: String? = null
     private var library: HighsCapi? = null
 
@@ -28,15 +35,17 @@ internal object JvmHighsLibrary {
             loaded != null -> "HiGHS is already loaded from $loaded; one library per process"
             else ->
                 runCatching {
+                    // OR-Tools' JNI library needs its own libhighs (same soname, other ABI): bind it before ours.
+                    Loader.loadNativeLibraries()
                     val resolved = if (path == "ortools-bundled") bundled() else path
-                    val symbols = NativeLibrary.getInstance(resolved)
-                    HighsCapi::class.java.declaredMethods.forEach { symbols.getFunction("Highs_${it.name}") }
-                    val api =
-                        Native.load(
-                            resolved,
-                            HighsCapi::class.java,
-                            mapOf(Library.OPTION_FUNCTION_MAPPER to FunctionMapper { _, method -> "Highs_${method.name}" }),
+                    val options =
+                        mapOf(
+                            Library.OPTION_FUNCTION_MAPPER to FunctionMapper { _, method -> "Highs_${method.name}" },
+                            Library.OPTION_OPEN_FLAGS to LOCAL_OPEN_FLAGS,
                         )
+                    val symbols = NativeLibrary.getInstance(resolved, options)
+                    HighsCapi::class.java.declaredMethods.forEach { symbols.getFunction("Highs_${it.name}") }
+                    val api = Native.load(resolved, HighsCapi::class.java, options)
                     api.version()
                     library = api
                     loadedPath = path

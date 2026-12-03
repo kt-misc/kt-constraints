@@ -14,7 +14,7 @@ kotlin {
         jvmMain {
             dependencies {
                 implementation(libs.jna)
-                runtimeOnly(libs.ortools.java)
+                implementation(libs.ortools.java)
             }
         }
         jsMain {
