@@ -21,7 +21,8 @@ kotlin {
     }
 }
 
-// Native tests load the pinned OR-Tools HiGHS C library for the matching host.
+// Native tests load KT_CONSTRAINTS_HIGHS_LIBRARY when set (CI: HiGHS 1.16), else OR-Tools' bundled HiGHS 1.12 C library,
+// whose QP solver cannot be interrupted.
 val hostOs = System.getProperty("os.name").lowercase()
 val hostArm = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
 val highsNativeHost: Triple<String, String, String>? =
@@ -56,14 +57,16 @@ highsNativeHost?.let { (target, directory, library) ->
         .withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>()
         .matching { it.name == "${target}Test" }
         .configureEach {
-            dependsOn(extractHighsNative)
-            environment(
-                "KT_CONSTRAINTS_HIGHS_LIBRARY",
-                extracted
-                    .get()
-                    .file(library)
-                    .asFile.absolutePath,
-            )
+            if (System.getenv("KT_CONSTRAINTS_HIGHS_LIBRARY").isNullOrEmpty()) {
+                dependsOn(extractHighsNative)
+                environment(
+                    "KT_CONSTRAINTS_HIGHS_LIBRARY",
+                    extracted
+                        .get()
+                        .file(library)
+                        .asFile.absolutePath,
+                )
+            }
             doLast {
                 val report =
                     layout.buildDirectory
