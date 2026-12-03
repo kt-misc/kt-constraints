@@ -40,3 +40,7 @@ Choco is often the fastest JVM route on the catalogue's easy satisfaction, assig
 ## How to use it directly
 
 [Choose a solver](../../how-to/choose-a-solver.md) quotes a tested Z3 registry example that you can adapt by registering this backend. [Constraint stores](../../how-to/constraint-stores.md) quotes tested `ChocoStore` usage, including reversible operations. Use [enumeration](../../how-to/enumerate-solutions.md) or [optimization](../../how-to/optimize.md) for batch workflows.
+
+Running searches poll the deadline, release flag and thread interruption through Choco's stop criterion. Closing
+the solver closes active streams. Shared contracts exercise a nonzero running timeout, coroutine cancellation
+and closure during a stream; see [route guarantees](../../how-to/limits-and-cancellation.md#route-guarantees).

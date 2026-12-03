@@ -175,3 +175,9 @@ remain unmeasured. MiniZinc and Native HiGHS were unavailable in this run and re
 Floating-point routes are rejected without `SolveOptions.numericTolerance` on real models. The exact Kotlin
 route remains eligible for LP, MILP, convex QP and convex MIQP without that option, regardless of its table position.
 Registry calls still default to `RankingPolicy.DEFAULT`; the recorded policy is the default of the platform loaders.
+
+Closing an automatic solver cancels its active batch jobs and closes owned streams and sessions. Fallback
+checks coroutine cancellation before starting another route; a cancellation is propagated to the caller rather
+than recorded as a failed backend. Both fallback and race share the request's remaining deadline. The running
+interruption contracts cover both strategies. See
+[route guarantees](../../how-to/limits-and-cancellation.md#route-guarantees).

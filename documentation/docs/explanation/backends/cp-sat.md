@@ -35,3 +35,7 @@ The recorded JVM catalogue favors CP-SAT for the harder single-machine schedulin
 ## How to use it directly
 
 [Choose a solver](../../how-to/choose-a-solver.md) quotes a tested Z3 registry example that you can adapt by registering this backend. [Optimize](../../how-to/optimize.md), [enumerate solutions](../../how-to/enumerate-solutions.md) and [set limits and cancel](../../how-to/limits-and-cancellation.md) explain the execution APIs with tested examples.
+
+Running searches use CP-SAT's time limit and stop the native search when the stream is released. Shared contracts
+exercise a nonzero running timeout, coroutine cancellation and solver closure during stream consumption, including
+termination of the dedicated JVM worker. See [route guarantees](../../how-to/limits-and-cancellation.md#route-guarantees).

@@ -119,6 +119,15 @@ or `NONCONVEX_*`. An `OPTIMAL` result still needs exact rational decoding, assig
 check excluding a better value. Algebraic model values are rejected as `UNKNOWN`, including values hidden by
 projection. See [Z3](../explanation/backends/z3.md) for the route audit.
 
+Running deadline and cancellation behavior is detailed in [limits and cancellation](../how-to/limits-and-cancellation.md#route-guarantees).
+Kotlin's numerical searches yield at simplex pivots, branch-and-bound nodes, active-set steps and exact elimination
+pivots. AutoBackend closes active batch jobs as well as owned streams and sessions; sequential attempts share the
+remaining timeout and races propagate cancellation to losers. HiGHS Wasm on Node runs in a terminable worker
+with an outer deadline that covers worker startup. Browser HiGHS runs synchronously and requires an engine time
+limit to bound search; cancellation and close cannot preempt that call. Native HiGHS tests now provision the
+pinned C library automatically. HiGHS 1.12.0 Native continuous QP does not invoke the registered interrupt
+callbacks, so that family still requires a finite timeout to bound cancellation latency; see [Native provisioning](../explanation/backends/highs.md#native-test-provisioning).
+
 HiGHS through OR-Tools cannot be interrupted by OR-Tools: its constructor requires a positive per-solve limit. Closing returns promptly, but an abandoned engine call may run until that limit. MiniZinc JS permits one owning backend at a time; close it before loading another.
 
 `:solve-flatzinc` is a reserved module, not an implemented route. Native MiniZinc execution is available on Linux and macOS, not on Windows or iOS. See [Platform availability](platform-availability.md), [Configuration](configuration.md), [Choose a solver](../how-to/choose-a-solver.md) and [Engines and routes](../explanation/engines-and-routes.md).

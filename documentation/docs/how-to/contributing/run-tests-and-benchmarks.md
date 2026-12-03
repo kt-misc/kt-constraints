@@ -19,7 +19,11 @@ Run `./gradlew ktlintFormat` first. Once it finishes, run `./gradlew ktlintCheck
 | Packaged TypeScript boundary on Node | `./gradlew :interop-js:typescriptUsageTest` |
 | C shared library consumer | `./gradlew :interop-c:nativeUsageTest` |
 
-Use `macosArm64Test` or `mingwX64Test` on the corresponding Native host. Z3 Native target tests extract the pinned host library and set its path. Running an application yourself requires `KT_CONSTRAINTS_Z3_LIBRARY` or a library on the loader path.
+Use `macosArm64Test` or `mingwX64Test` on the corresponding Native host. Z3 Native target tests extract the pinned host library and set its path. HiGHS Native tests likewise extract the HiGHS C library from the pinned host OR-Tools runtime jar, via
+`:solve-highs:extractHighsNative`, and set `KT_CONSTRAINTS_HIGHS_LIBRARY` for both HiGHS and AutoBackend tests.
+The HiGHS task requires the real-engine contract report, rather than accepting a skipped availability check.
+See [HiGHS provisioning](../../explanation/backends/highs.md#native-test-provisioning) for the version and dependencies.
+Running an application yourself requires `KT_CONSTRAINTS_Z3_LIBRARY` or a library on the loader path. Direct HiGHS applications similarly need `KT_CONSTRAINTS_HIGHS_LIBRARY` or a loader-visible library.
 
 Tests use Kotest 6 `FunSpec`, `<Subject>Spec` naming and Kotest assertions. Build independent scopes, sessions and solvers inside each leaf. Backend adapters must reuse the [shared conformance suites](add-a-backend.md#4-reuse-the-conformance-suites).
 

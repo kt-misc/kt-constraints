@@ -34,3 +34,7 @@ The JVM default bundle registers ojAlgo after Kotlin and before Z3. In the
 JVM route for `QUADRATIC_PROGRAM` and `LINEAR_PROGRAM`, so the default loader prefers it there once a numeric
 tolerance makes it eligible; Kotlin stays first for MIQP, where ojAlgo timed out on the larger coupled lots.
 See [solvers and routes](../../reference/solvers-and-routes.md) and [automatic selection](selection.md).
+
+The shared running-search contracts cover integer, real-objective mixed-integer and convex mixed-integer
+quadratic models. After coroutine cancellation they close the solver and wait for its dedicated JVM worker to
+exit before checking a fresh solve. See [route guarantees](../../how-to/limits-and-cancellation.md#route-guarantees).

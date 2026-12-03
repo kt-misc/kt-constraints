@@ -60,3 +60,8 @@ Recorded runs show a fixed process/flattening cost on small models, and flatteni
 ## How to use it directly
 
 [Use MiniZinc](../../how-to/use-minizinc.md) quotes a tested JVM availability/support/solve example and explains JS loading and cleanup. [MiniZinc browser setup](../../how-to/use-minizinc.md#browser-runtime-assets) covers its worker, Wasm and data assets with a tested TypeScript loader. Require enumeration explicitly when you need every projected satisfaction assignment.
+
+The shared running-search contract is included wherever a real-runtime spec runs. It checks a nonzero timeout,
+cancellation after search starts and solver closure during a stream. These checks require the configured MiniZinc
+installation or browser runtime; an unconfigured integration spec does not verify engine stopping behavior. See
+[route guarantees](../../how-to/limits-and-cancellation.md#route-guarantees).

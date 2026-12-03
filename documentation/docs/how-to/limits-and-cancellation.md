@@ -73,11 +73,39 @@ A Java future wait timeout does not itself cancel that future: use the solver's 
 budget or cancel explicitly. TypeScript `Promise.race` likewise does not stop its losing
 search. When stopping a stream early, close it rather than simply abandoning it.
 
-Closing an automatic solver closes its open enumeration streams. To stop an automatic batch
-`solve` already in progress, cancel its coroutine: `close()` does not cancel that call.
+Closing an automatic solver cancels its active batch jobs and closes its streams and sessions. Fallback
+attempts share one remaining deadline; races cancel their losing jobs and wait for their cleanup.
+Coroutine cancellation propagates to the selected routes rather than becoming an `UNKNOWN` fallback attempt.
 
 OR-Tools cannot interrupt its HiGHS integration. Closing returns promptly, but the native call
 may continue until its mandatory backend time limit. See [OR-Tools MIP](../explanation/backends/or-tools-mip.md).
 
 See [enumeration](enumerate-solutions.md) for completion events and
 [configuration](../reference/configuration.md) for backend-specific tuning.
+
+## Route guarantees
+
+Running-search contracts use a dense market-split model that remains unproved at a five-second budget.
+They check a 300 ms deadline with three seconds of wall-clock slack, cancellation after 200 ms, and solver
+closure during stream consumption. MILP-capable routes also exercise a real objective with explicit numeric
+tolerance where required; mixed-integer quadratic routes exercise a convex objective. Incremental routes
+exercise running `check` and `optimize` calls. JVM checks additionally wait for observable dedicated solver
+threads to exit after cancellation and closure. Continuous LP/QP workloads are not calibrated by this market-split suite. These thresholds are regression guards, not real-time guarantees.
+
+| Route | Deadline and stopping mechanism |
+|---|---|
+| Pure Kotlin | Monotonic budget and close probes; coroutine checkpoints in SAT, simplex, branch and bound, active-set steps and exact elimination |
+| Z3 JVM / Native / Wasm | Engine timeout; context interrupt on cancellation or closure, with context lifetime managed separately from the active call |
+| CP-SAT / Choco | Engine time limit and stop probes; active searches are stopped when their streams close |
+| SCIP through OR-Tools | Engine time limit and `interruptSolve` |
+| HiGHS through OR-Tools | Caller timeout bounded by the mandatory backend limit; closing the stream ends consumption promptly, but CPU work may continue until the limit |
+| ojAlgo | Engine time limits and interruption of its worker thread |
+| HiGHS Native | Engine time limit; simplex/IPM/MIP interrupt callbacks on an IO thread. Continuous QP does not invoke those callbacks and cannot be interrupted promptly |
+| HiGHS Wasm on Node | Engine time limit plus an outer deadline; cancellation and closure terminate the owning worker and await its exit |
+| HiGHS Wasm in browsers | Synchronous engine time limit; the event loop cannot deliver cancellation or closure during a running solve |
+| MiniZinc processes / browser Wasm | Process-group termination or upstream worker cancellation; real-runtime contracts run only when the corresponding runtime is requested |
+
+Synchronous model inspection, lowering and individual arbitrary-precision operations have coarser interruption
+granularity than search loops. Browser HiGHS requires a finite timeout to bound a running call: an `AbortSignal`
+or coroutine timer on the blocked event loop cannot interrupt it. Node's worker implementation requires
+`worker_threads` and resolution of the installed `highs` package; it does not provide a browser worker bundle.
