@@ -14,7 +14,7 @@ import java.io.File
 class BenchmarkOrderDerivationSpec :
     FunSpec({
         val data = File("../documentation/benchmarks")
-        val date = "2026-12-02"
+        val date = "2026-12-03"
         val registration =
             mapOf(
                 Runtime.JVM to
