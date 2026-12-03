@@ -426,9 +426,10 @@ export KT_CONSTRAINTS_ROUTE_BENCHMARK_SCALES="3 6"
 
 This sandbox also required `-Pkotlin.compiler.execution.strategy=in-process` on Gradle invocations, because the
 Kotlin daemon could not write its marker directory. Node measurement commands also use
-`-PmochaTimeout=21600s`, matching the benchmark test's six-hour limit instead of the ordinary 180-second Mocha limit. Raw rows are saved in `.codex-out/bench-jvm.csv`,
-`.codex-out/bench-node.csv` and `.codex-out/bench-native.csv`; run logs retain individual failures and overruns.
-Those local measurement artifacts are separate from the documentation patch.
+`-PmochaTimeout=21600s`, matching the benchmark test's six-hour limit instead of the ordinary 180-second Mocha limit. The raw rows are committed as
+`documentation/benchmarks/routes-2026-12-02-{jvm,node,native}.csv`. `BenchmarkOrderDerivationSpec` (in
+`:solve-auto` JVM tests) applies the rule below to those files and fails if `BenchmarkOrder` differs, printing the
+derived table: after a new run, replace the files and install the printed orders.
 
 Each cell is **median milliseconds (solved seeds / seeds)**. A seed time is the median of its three fresh-solver
 runs, and a seed counts as solved only if all three establish the expected status. Any unsuccessful seed contributes

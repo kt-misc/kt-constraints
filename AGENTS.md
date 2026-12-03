@@ -47,6 +47,8 @@ implementation or build changes.
   (`:solve-auto`), recorded in `documentation/docs/reference/benchmarks.md`. `DefaultBackends` registration order
   breaks ties and covers unmeasured classes. Rerun route benchmarks and update the recorded data and both orders
   whenever a backend is added, removed, made available on a new platform, or improved.
+  Commit the raw `ROUTE,` rows under `documentation/benchmarks/`; `BenchmarkOrderDerivationSpec` checks the orders
+  against them.
 
 ## Tasks and build
 
