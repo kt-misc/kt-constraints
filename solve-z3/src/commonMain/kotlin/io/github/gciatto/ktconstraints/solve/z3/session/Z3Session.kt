@@ -156,13 +156,15 @@ internal class Z3Session<T>(
                 )
             val call: suspend () -> SolveResult = {
                 owner.confined { port ->
-                    try {
-                        optimizer.run(port)
-                    } catch (inconclusive: Z3SessionOptimizer.Unconfirmed) {
-                        optimizer.unconfirmed(inconclusive.reason)
-                    } catch (value: Z3NonRationalValue) {
-                        optimizer.unconfirmed(requireNotNull(value.message))
-                    }
+                    val result =
+                        try {
+                            optimizer.run(port)
+                        } catch (inconclusive: Z3SessionOptimizer.Unconfirmed) {
+                            optimizer.unconfirmed(inconclusive.reason)
+                        } catch (value: Z3NonRationalValue) {
+                            optimizer.unconfirmed(requireNotNull(value.message))
+                        }
+                    if (owner.isClosed) optimizer.result(null, TerminationReason.CANCELLED) else result
                 }
             }
             if (timeoutMillis == null) {

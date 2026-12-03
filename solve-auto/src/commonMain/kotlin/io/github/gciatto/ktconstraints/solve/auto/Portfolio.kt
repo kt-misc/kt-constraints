@@ -23,6 +23,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -49,6 +51,7 @@ internal class Portfolio(
         val deadline = Deadline(options.timeoutMillis)
         val (routed, candidates) = route(model, options, notes)
         for (candidate in candidates) {
+            currentCoroutineContext().ensureActive()
             if (deadline.expired) break
             when (val attempt = attempt(candidate.backend, routed, options.copy(timeoutMillis = deadline.remaining()), sessionRoutes)) {
                 is Attempt.Answer ->
