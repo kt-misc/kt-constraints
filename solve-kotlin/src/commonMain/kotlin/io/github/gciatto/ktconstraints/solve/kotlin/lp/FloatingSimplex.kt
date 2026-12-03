@@ -43,11 +43,12 @@ internal class FloatingSimplex(
     }
 
     /** The optimal basis of `max objective·x` (basic variables, and the nonbasic ones sitting at their upper bound), or null. */
-    fun optimalBasis(objective: Map<Int, Double>): Basis? {
+    suspend fun optimalBasis(objective: Map<Int, Double>): Basis? {
+        val checkpoint = SearchCheckpoint(stopped)
         var pivots = 0
         val limit = PIVOT_FACTOR * (size + 1)
         while (true) {
-            if (stopped()) throw SimplexStopped()
+            checkpoint.poll()
             if (pivots++ > limit) return null
             val violated = (0 until rowCount).filter { violation(basis[it]) > TOLERANCE }.minByOrNull { basis[it] }
             if (violated != null) {

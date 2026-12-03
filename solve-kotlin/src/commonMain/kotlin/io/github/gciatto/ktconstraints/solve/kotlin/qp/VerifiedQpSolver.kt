@@ -19,7 +19,7 @@ internal class VerifiedQpSolver(
         private set
 
     /** Tries an exact reconstruction before spending exact active-set iterations. */
-    fun solve(
+    suspend fun solve(
         iterationBudget: Int = 10_000,
         warmStart: QpWarmStart? = null,
         guess: List<Int>? = null,
@@ -28,7 +28,7 @@ internal class VerifiedQpSolver(
         require(problem.supported && problem.convex) { "Verified QP requires a convex continuous program without strict rows" }
         if (stopped()) throw SimplexStopped()
         val proposed = guess ?: FloatingActiveSetQpSolver(problem, stopped).activeSet(warmStart, iterationBudget)
-        val optimum = if (iterationBudget > 0 && proposed != null) reconstruct(program, problem, proposed) else null
+        val optimum = if (iterationBudget > 0 && proposed != null) reconstruct(program, problem, proposed, stopped) else null
         if (stopped()) throw SimplexStopped()
         if (optimum != null) {
             this.warmStart = QpWarmStart(optimum.x, requireNotNull(proposed).map { problem.inequalities[it] })
@@ -47,14 +47,15 @@ internal class VerifiedQpSolver(
 
     companion object {
         /** Only a fully checked exact primal/dual solution can be accepted from a proposed working set. */
-        fun reconstruct(
+        suspend fun reconstruct(
             program: QuadraticProgram,
             problem: QuadraticProblem,
             active: List<Int>,
+            stopped: () -> Boolean = { false },
         ): QpResult.Optimal? {
             if (active.distinct().size != active.size || active.any { it !in problem.inequalities.indices }) return null
             val rows = active.map { problem.inequalities[it] } + problem.equalities
-            val solution = QuadraticKkt.solve(problem, rows, problem.costs.map { -it }, rows.map { it.rhs }) ?: return null
+            val solution = QuadraticKkt.solve(problem, rows, problem.costs.map { -it }, rows.map { it.rhs }, stopped) ?: return null
             val x = solution.take(problem.size)
             val lambda = MutableList(problem.inequalities.size) { Rational.ZERO }
             active.forEachIndexed { i, row -> lambda[row] = solution[problem.size + i] }
@@ -64,7 +65,7 @@ internal class VerifiedQpSolver(
         }
 
         /** Exact semantics with a numerical proposal by default, including continuous MIQP node relaxations. */
-        fun solve(
+        suspend fun solve(
             program: QuadraticProgram,
             iterationBudget: Int = 10_000,
             problem: QuadraticProblem = QuadraticProblem(program),

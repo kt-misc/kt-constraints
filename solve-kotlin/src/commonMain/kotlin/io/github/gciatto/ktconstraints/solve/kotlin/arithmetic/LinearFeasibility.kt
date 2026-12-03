@@ -21,7 +21,7 @@ internal class LinearFeasibility(
     private var simplex: Simplex? = null
 
     /** Decides the conjunction over [variableCount] real variables. */
-    fun solve(
+    suspend fun solve(
         variableCount: Int,
         constraints: List<LinearInequality>,
     ): LinearResult {

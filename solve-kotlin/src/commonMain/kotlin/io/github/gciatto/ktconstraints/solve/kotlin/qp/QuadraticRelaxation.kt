@@ -42,7 +42,7 @@ internal class QuadraticRelaxation(
     override val integers = program.columns.indices.filter { program.columns[it].integer }
 
     /** Solves tightened continuous nodes; unknown evidence interrupts the entire proof. */
-    override fun solve(
+    override suspend fun solve(
         score: Map<Int, Rational>,
         bounds: List<Relaxation.Tightening>,
         feasibility: Boolean,

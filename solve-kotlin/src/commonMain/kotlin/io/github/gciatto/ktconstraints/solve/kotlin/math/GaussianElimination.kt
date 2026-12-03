@@ -1,13 +1,16 @@
 package io.github.gciatto.ktconstraints.solve.kotlin.math
 
 import io.github.gciatto.ktconstraints.core.Rational
+import io.github.gciatto.ktconstraints.solve.kotlin.lp.SearchCheckpoint
 
 /** Exact row reduction with nonzero row pivots; supports rectangular and singular systems. */
 internal object GaussianElimination {
-    fun solve(
+    suspend fun solve(
         matrix: RationalMatrix,
         rhs: List<Rational>,
+        stopped: () -> Boolean = { false },
     ): LinearSystemSolution {
+        val checkpoint = SearchCheckpoint(stopped)
         require(rhs.size == matrix.rows) { "Matrix and right hand side dimensions differ" }
         val rows =
             MutableList(matrix.rows) { i ->
@@ -15,6 +18,7 @@ internal object GaussianElimination {
             }
         val pivots = mutableListOf<Int>()
         for (column in 0 until matrix.columns) {
+            checkpoint.poll()
             val pivotRow = (pivots.size until matrix.rows).firstOrNull { rows[it][column] != Rational.ZERO } ?: continue
             val rank = pivots.size
             val swap = rows[rank]

@@ -35,7 +35,7 @@ internal class KotlinQuadraticStream(
     /** Exact lowered objective and feasible region, shared with the support check. */
     private val program: QuadraticProgram,
     /** Continuous-QP execution entry point. */
-    private val solver: (QuadraticProgram, () -> Boolean) -> QpResult = { program, stopped ->
+    private val solver: suspend (QuadraticProgram, () -> Boolean) -> QpResult = { program, stopped ->
         VerifiedQpSolver.solve(program, stopped = stopped)
     },
     /** Optional node relaxation for deterministic evidence tests. */
@@ -68,7 +68,7 @@ internal class KotlinQuadraticStream(
     }
 
     /** Converts cooperative continuous interruption into an explicit terminal status. */
-    private fun continuous(): SolutionEvent =
+    private suspend fun continuous(): SolutionEvent =
         try {
             when (val outcome = solver(program, ::stopped)) {
                 is QpResult.Optimal -> {

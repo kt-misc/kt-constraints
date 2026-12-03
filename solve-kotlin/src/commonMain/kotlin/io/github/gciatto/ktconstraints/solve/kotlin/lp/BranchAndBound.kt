@@ -73,7 +73,7 @@ internal class BranchAndBound(
         parallelStatistics ?: (mapOf("nodes" to nodes.toString(), "workers" to workers.toString()) + relaxation.statistics())
 
     /** Maximizes the relaxation's score over integral points. */
-    fun maximize(score: Map<Int, Rational> = emptyMap()): Outcome {
+    suspend fun maximize(score: Map<Int, Rational> = emptyMap()): Outcome {
         relaxation.prepare(score)?.let { proven ->
             incumbent = proven
             return Outcome.Optimal(proven)
@@ -113,7 +113,7 @@ internal class BranchAndBound(
     }
 
     /** Solves one worker-owned node, leaving global pruning and incumbent publication to the coordinator. */
-    internal fun expand(
+    internal suspend fun expand(
         node: Node,
         score: Map<Int, Rational>,
         best: Incumbent?,
@@ -126,7 +126,7 @@ internal class BranchAndBound(
         }
 
     /** Prunes and solves one node; pool ownership remains with the sequential or parallel caller. */
-    private fun step(
+    private suspend fun step(
         node: Node,
         score: Map<Int, Rational>,
         best: Incumbent?,
@@ -158,11 +158,12 @@ internal class BranchAndBound(
     }
 
     /** Explores one tree, optionally stopping at the first integer-feasible point. */
-    private fun search(
+    private suspend fun search(
         score: Map<Int, Rational>,
         root: List<Relaxation.Tightening>,
         stopAtFirst: Boolean,
     ): Outcome {
+        val checkpoint = SearchCheckpoint(stopped)
         val open = mutableListOf(Node(root, null, null))
         if (!stopAtFirst) frontier = open
         var plunge = true
@@ -175,7 +176,7 @@ internal class BranchAndBound(
             if (!stopAtFirst) incumbent = found
         }
         while (open.isNotEmpty()) {
-            if (stopped()) throw SimplexStopped()
+            checkpoint.poll()
             val node = if (plunge) open.removeLast() else open.removeBestBound()
             if (!stopAtFirst) current = node
             plunge = false

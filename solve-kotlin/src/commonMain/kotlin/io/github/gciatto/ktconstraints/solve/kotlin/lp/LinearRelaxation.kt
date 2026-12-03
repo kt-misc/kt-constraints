@@ -33,10 +33,10 @@ internal class LinearRelaxation(
         private set
 
     /** Checks a floating basis exactly, then optionally strengthens the root. */
-    override fun prepare(score: Map<Int, Rational>): BranchAndBound.Incumbent? {
+    override suspend fun prepare(score: Map<Int, Rational>): BranchAndBound.Incumbent? {
         val guess = FloatingSimplex(program, stopped).optimalBasis(score.mapValues { approximate(it.value) })
         if (guess != null) {
-            VerifiedStart.optimum(program, score, guess)?.let { proven ->
+            VerifiedStart.optimum(program, score, guess, stopped)?.let { proven ->
                 return proven
             }
             simplex.warmStart(guess)
@@ -57,7 +57,7 @@ internal class LinearRelaxation(
     override fun statistics(): Map<String, String> = mapOf("pivots" to simplex.pivots.toString(), "cuts" to cuts.size.toString())
 
     /** Repairs the shared basis at a node and checks standalone LP evidence. */
-    override fun solve(
+    override suspend fun solve(
         score: Map<Int, Rational>,
         bounds: List<Relaxation.Tightening>,
         feasibility: Boolean,
@@ -108,7 +108,7 @@ internal class LinearRelaxation(
      * starts over on the tighter relaxation. shortcut: cuts are only generated at the root and never removed from the
      * pool; upgrade to local cuts and pool aging when benchmarks show large trees or bloated tableaux.
      */
-    private fun cut(score: Map<Int, Rational>) {
+    private suspend fun cut(score: Map<Int, Rational>) {
         var previous: DeltaRational? = null
         repeat(cutRounds) {
             apply(emptyList())

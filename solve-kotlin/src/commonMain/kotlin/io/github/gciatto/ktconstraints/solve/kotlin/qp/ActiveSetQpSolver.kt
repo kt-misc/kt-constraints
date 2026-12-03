@@ -1,6 +1,7 @@
 package io.github.gciatto.ktconstraints.solve.kotlin.qp
 
 import io.github.gciatto.ktconstraints.core.Rational
+import io.github.gciatto.ktconstraints.solve.kotlin.lp.SearchCheckpoint
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.SimplexStopped
 import io.github.gciatto.ktconstraints.solve.kotlin.math.GaussianElimination
 import io.github.gciatto.ktconstraints.solve.kotlin.math.RationalMatrix
@@ -33,10 +34,11 @@ internal class ActiveSetQpSolver(
     val warmStart: QpWarmStart get() = QpWarmStart(x.toList(), active.map { problem.inequalities[it] })
 
     /** Finds a feasible start and runs at most the requested number of iterations per attempt. */
-    fun solve(
+    suspend fun solve(
         iterationBudget: Int = 10_000,
         warmStart: QpWarmStart? = null,
     ): QpResult {
+        val checkpoint = SearchCheckpoint(stopped)
         require(iterationBudget >= 0) { "Iteration budget must be nonnegative" }
         require(problem.supported && problem.convex) { "Active-set QP requires a convex continuous program without strict rows" }
         active.clear()
@@ -51,7 +53,7 @@ internal class ActiveSetQpSolver(
             if (problem.along(problem.inequalities[i], x) == problem.inequalities[i].rhs) addIndependent(i)
         }
         repeat(iterationBudget) {
-            if (stopped()) throw SimplexStopped()
+            checkpoint.poll()
             iterations++
             val result = iterate()
             if (result != null && result != QpResult.Unknown) return result
@@ -74,7 +76,7 @@ internal class ActiveSetQpSolver(
     }
 
     /** Takes an active-set step or returns certified terminal evidence. */
-    private fun iterate(): QpResult? {
+    private suspend fun iterate(): QpResult? {
         val gradient = problem.product(x).mapIndexed { i, value -> value + problem.costs[i] }
         val solution = kkt(gradient) ?: return nullStep(gradient)
         val step = solution.take(problem.size)
@@ -90,19 +92,19 @@ internal class ActiveSetQpSolver(
     }
 
     /** Solves the equality-constrained Newton equations exactly. */
-    private fun kkt(gradient: List<Rational>): List<Rational>? {
+    private suspend fun kkt(gradient: List<Rational>): List<Rational>? {
         val rows = working
-        return QuadraticKkt.solve(problem, rows, gradient.map { -it }, List(rows.size) { Rational.ZERO })
+        return QuadraticKkt.solve(problem, rows, gradient.map { -it }, List(rows.size) { Rational.ZERO }, stopped)
     }
 
     /** Finds descent in a zero-curvature direction when KKT is singular. */
-    private fun nullStep(gradient: List<Rational>): QpResult? {
+    private suspend fun nullStep(gradient: List<Rational>): QpResult? {
         val direction = nullDirection(gradient) ?: return QpResult.Unknown
         return advance(direction, null)
     }
 
     /** Finds a Hessian-kernel descent direction tangent to working rows. */
-    private fun nullDirection(gradient: List<Rational>): List<Rational>? {
+    private suspend fun nullDirection(gradient: List<Rational>): List<Rational>? {
         val rows = working
         val n = problem.size
         val matrix =
@@ -112,13 +114,13 @@ internal class ActiveSetQpSolver(
                 (0 until n).flatMap { i -> List(n) { j -> problem.q(i, j) } } +
                     rows.flatMap { row -> List(n) { row.terms[it] ?: Rational.ZERO } },
             )
-        val kernel = GaussianElimination.solve(matrix, List(matrix.rows) { Rational.ZERO }).nullSpace
+        val kernel = GaussianElimination.solve(matrix, List(matrix.rows) { Rational.ZERO }, stopped).nullSpace
         val direction = kernel.firstOrNull { dot(gradient, it) != Rational.ZERO } ?: return null
         return if (dot(gradient, direction) < Rational.ZERO) direction else direction.map { -it }
     }
 
     /** Moves to the nearest blocker, or certifies an unbounded recession ray. */
-    private fun advance(
+    private suspend fun advance(
         direction: List<Rational>,
         maximum: Rational?,
     ): QpResult? {
@@ -167,7 +169,7 @@ internal class ActiveSetQpSolver(
     }
 
     /** Adds a blocking inequality only when it increases working-row rank. */
-    private fun addIndependent(index: Int) {
+    private suspend fun addIndependent(index: Int) {
         val rows = working
         val matrix =
             RationalMatrix.of(
@@ -175,7 +177,7 @@ internal class ActiveSetQpSolver(
                 problem.size,
                 rows.flatMap { row -> List(problem.size) { row.terms[it] ?: Rational.ZERO } },
             )
-        val kernel = GaussianElimination.solve(matrix, List(rows.size) { Rational.ZERO }).nullSpace
+        val kernel = GaussianElimination.solve(matrix, List(rows.size) { Rational.ZERO }, stopped).nullSpace
         if (kernel.any { problem.along(problem.inequalities[index], it) != Rational.ZERO }) {
             active += index
             active.sort()

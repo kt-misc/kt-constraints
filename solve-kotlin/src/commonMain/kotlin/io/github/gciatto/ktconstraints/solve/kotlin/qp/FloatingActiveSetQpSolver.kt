@@ -1,7 +1,7 @@
 package io.github.gciatto.ktconstraints.solve.kotlin.qp
 
 import io.github.gciatto.ktconstraints.core.Rational
-import io.github.gciatto.ktconstraints.solve.kotlin.lp.SimplexStopped
+import io.github.gciatto.ktconstraints.solve.kotlin.lp.SearchCheckpoint
 import kotlin.math.abs
 
 /** Bounded working-set search in doubles; numerical failures yield no proposal and never a mathematical status. */
@@ -24,10 +24,11 @@ internal class FloatingActiveSetQpSolver(
     private val costs = problem.costs.map { -approximateOrNaN(it) }
 
     /** Guesses tight inequality indices; all equalities are always included. */
-    fun activeSet(
+    suspend fun activeSet(
         warmStart: QpWarmStart? = null,
         iterationBudget: Int = 10_000,
     ): List<Int>? {
+        val checkpoint = SearchCheckpoint(stopped)
         val active =
             warmStart
                 ?.active
@@ -39,7 +40,7 @@ internal class FloatingActiveSetQpSolver(
                 }.distinct()
                 .toMutableList()
         repeat(minOf(iterationBudget, ITERATION_FACTOR * (rows.size + n + 1))) {
-            if (stopped()) throw SimplexStopped()
+            checkpoint.poll()
             val working = active + (problem.inequalities.size until rows.size)
             val solution = solve(working) ?: return null
             val drop = active.indices.minByOrNull { solution[n + it] }
@@ -62,7 +63,8 @@ internal class FloatingActiveSetQpSolver(
         x: DoubleArray,
     ): Double = (0 until n).sumOf { coefficients[index][it] * x[it] } - rhs[index]
 
-    private fun solve(working: List<Int>): DoubleArray? {
+    private suspend fun solve(working: List<Int>): DoubleArray? {
+        val checkpoint = SearchCheckpoint(stopped)
         val size = n + working.size
         val matrix =
             Array(size) { i ->
@@ -78,7 +80,7 @@ internal class FloatingActiveSetQpSolver(
             }
         if (matrix.any { row -> row.any { !it.isFinite() } }) return null
         for (k in 0 until size) {
-            if (stopped()) throw SimplexStopped()
+            checkpoint.poll()
             val pivot = (k until size).maxBy { abs(matrix[it][k]) }
             if (abs(matrix[pivot][k]) < PIVOT_TOLERANCE) return null
             matrix[k] = matrix[pivot].also { matrix[pivot] = matrix[k] }

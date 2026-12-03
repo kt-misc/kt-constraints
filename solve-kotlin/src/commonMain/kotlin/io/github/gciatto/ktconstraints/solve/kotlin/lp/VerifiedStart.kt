@@ -14,10 +14,11 @@ import org.gciatto.kt.math.BigInteger
  */
 internal object VerifiedStart {
     /** The proven optimum of `max score·x` at [guess], for a program without integer columns or strict rows; else null. */
-    fun optimum(
+    suspend fun optimum(
         program: LinearProgram,
         score: Map<Int, Rational>,
         guess: FloatingSimplex.Basis,
+        stopped: () -> Boolean = { false },
     ): BranchAndBound.Incumbent? {
         if (program.hasIntegers || program.hasStrictRows) return null
         val n = program.columns.size
@@ -42,6 +43,7 @@ internal object VerifiedStart {
                     val row = program.rows[r]
                     row.terms.entries.fold(row.rhs) { rest, (j, a) -> if (j in guess.basic) rest else rest - a * values[j] }
                 },
+                stopped,
             ) ?: return null
         basicColumns.forEachIndexed { i, j -> values[j] = primal[i] }
         if (!LinearSolution(program, values).isFeasible) return null
@@ -50,6 +52,7 @@ internal object VerifiedStart {
             solve(
                 basicColumns.map { j -> tightRows.map { r -> program.rows[r].terms[j] ?: Rational.ZERO } },
                 basicColumns.map { score[it] ?: Rational.ZERO },
+                stopped,
             ) ?: return null
         val uses = mutableListOf<Simplex.Use>()
         tightRows.forEachIndexed { i, r -> use(n + r, duals[i])?.let { uses += it } }
@@ -103,10 +106,12 @@ internal object VerifiedStart {
      * Solves the square system `matrix·x = rhs` exactly, or null when it is singular: rows are scaled to integers and
      * eliminated fraction-free (Bareiss), so every division is exact and only the final quotients need a gcd.
      */
-    private fun solve(
+    private suspend fun solve(
         matrix: List<List<Rational>>,
         rhs: List<Rational>,
+        stopped: () -> Boolean,
     ): List<Rational>? {
+        val checkpoint = SearchCheckpoint(stopped)
         val size = rhs.size
         val m =
             Array(size) { i ->
@@ -116,6 +121,7 @@ internal object VerifiedStart {
             }
         var previous = BigInteger.ONE
         for (k in 0 until size) {
+            checkpoint.poll()
             val pivot = (k until size).firstOrNull { m[it][k].signum != 0 } ?: return null
             if (pivot != k) m[k] = m[pivot].also { m[pivot] = m[k] }
             for (i in k + 1 until size) {
@@ -128,6 +134,7 @@ internal object VerifiedStart {
         val determinant = if (size == 0) BigInteger.ONE else m[size - 1][size - 1]
         val y = Array(size) { BigInteger.ZERO }
         for (i in size - 1 downTo 0) {
+            checkpoint.poll()
             var rest = determinant * m[i][size]
             for (j in i + 1 until size) if (m[i][j].signum != 0) rest -= m[i][j] * y[j]
             y[i] = rest / m[i][i]

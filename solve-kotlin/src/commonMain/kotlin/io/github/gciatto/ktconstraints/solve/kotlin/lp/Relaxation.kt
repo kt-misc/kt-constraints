@@ -12,7 +12,7 @@ internal interface Relaxation {
     val initialBound: DeltaRational? get() = null
 
     /** Optional verified shortcut and root strengthening before visiting nodes. */
-    fun prepare(score: Map<Int, Rational>): BranchAndBound.Incumbent? = null
+    suspend fun prepare(score: Map<Int, Rational>): BranchAndBound.Incumbent? = null
 
     /** Captures a hint restored on this relaxation before solving either child sequentially. */
     fun saveWarmStart(): () -> Unit = {}
@@ -28,7 +28,7 @@ internal interface Relaxation {
      * [LinearRelaxation] evaluates the supplied linear [score] without the objective constant; `QuadraticRelaxation`
      * evaluates its stored objective including its constant. [candidate] and every bound use the same convention.
      */
-    fun solve(
+    suspend fun solve(
         score: Map<Int, Rational>,
         bounds: List<Tightening>,
         feasibility: Boolean,

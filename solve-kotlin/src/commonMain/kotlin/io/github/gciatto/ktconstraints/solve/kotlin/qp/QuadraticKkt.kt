@@ -7,11 +7,12 @@ import io.github.gciatto.ktconstraints.solve.linear.LinearRow
 
 /** Shared exact KKT equations for Newton steps and absolute primal/dual reconstruction. */
 internal object QuadraticKkt {
-    fun solve(
+    suspend fun solve(
         problem: QuadraticProblem,
         rows: List<LinearRow>,
         primal: List<Rational>,
         dual: List<Rational>,
+        stopped: () -> Boolean = { false },
     ): List<Rational>? {
         val n = problem.size
         val size = n + rows.size
@@ -30,6 +31,6 @@ internal object QuadraticKkt {
                     }
                 },
             )
-        return GaussianElimination.solve(matrix, primal + dual).particular
+        return GaussianElimination.solve(matrix, primal + dual, stopped).particular
     }
 }
