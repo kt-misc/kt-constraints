@@ -1,9 +1,11 @@
 package io.github.gciatto.ktconstraints.test.solve
 
+import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.core.integer.IntLiteral
 import io.github.gciatto.ktconstraints.core.integer.IntToReal
 import io.github.gciatto.ktconstraints.core.integer.arithmetic.LinearSum
 import io.github.gciatto.ktconstraints.core.integer.relation.IntEquality
+import io.github.gciatto.ktconstraints.core.real.RealExpr
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.ConstraintSolver
 import io.github.gciatto.ktconstraints.solve.SolveOptions
@@ -108,3 +110,22 @@ internal fun interruptionModel(family: String = "integer"): ConstraintModel {
         }
     }
 }
+
+/**
+ * A continuous convex QP over [columns] box-bounded reals with one budget equality and a diagonal Hessian; with the
+ * default size, HiGHS 1.16's QP solver needs well over five seconds for it.
+ */
+fun continuousQpInterruptionModel(columns: Int = 2_500): ConstraintModel =
+    ConstraintModel.of {
+        val xs = List(columns) { realVar("q$it") }
+        xs.forEach {
+            add(it ge 0)
+            add(it le 1)
+        }
+        add(balancedSum(xs) eq Rational.of(columns.toLong(), 2L))
+        minimize(balancedSum(xs.mapIndexed { j, x -> x.square() - x * Rational.of(17L + j % 17, 17L) }))
+    }
+
+/** Keeps expression depth logarithmic, so translating thousands of terms cannot exhaust a native stack. */
+private fun balancedSum(terms: List<RealExpr>): RealExpr =
+    terms.singleOrNull() ?: (balancedSum(terms.subList(0, terms.size / 2)) + balancedSum(terms.subList(terms.size / 2, terms.size)))
