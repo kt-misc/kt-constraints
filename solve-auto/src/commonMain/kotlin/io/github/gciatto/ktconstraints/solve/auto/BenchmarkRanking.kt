@@ -22,6 +22,6 @@ internal object BenchmarkRanking : RankingHeuristic {
     ): Score? {
         val order = BenchmarkOrder.forPlatform(platform)[features.problemClass] ?: return null
         val position = order.indexOf(descriptor.id).takeIf { it >= 0 } ?: order.size
-        return Score(-position.toDouble() / order.size, "2026-12-02 ${features.problemClass}: position $position")
+        return Score(-position.toDouble() / order.size, "2026-12-03 ${features.problemClass}: position $position")
     }
 }
