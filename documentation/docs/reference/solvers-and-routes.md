@@ -19,6 +19,7 @@ In this table, **base** means `SATISFACTION`, `OPTIMIZATION`, `INCREMENTAL_ASSER
 | `choco/direct` | `ChocoBackend`, Choco | JVM | Base + `ENUMERATION` |
 | `scip/or-tools` | `OrToolsMipBackend.scip()`, OR-Tools MPSolver | JVM | Base + floating-point reals (`REAL_ARITHMETIC`, `FLOATING_POINT_REALS`) |
 | `highs/or-tools` | `OrToolsMipBackend.highs(limitMillis)`, OR-Tools MPSolver | JVM | Base + floating-point reals (`REAL_ARITHMETIC`, `FLOATING_POINT_REALS`) |
+| `highs/direct` | `HighsDirectBackend(libraryPath)`, HiGHS C API through JNA | JVM | Same as `highs/native` |
 | `highs/native` | `HighsNativeBackend(libraryPath)`, HiGHS C API loaded at run time | Native | `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC`, `FLOATING_POINT_REALS`, `INCREMENTAL_ASSERTIONS`, `INCREMENTAL_OPTIMIZATION`, `CONVEX_QP` |
 | `highs/wasm` | `HighsJsBackend.load()`, `highs` npm module | JS | Same as `highs/native` |
 | `ojalgo/direct` | `OjAlgoBackend()`, ojAlgo `ExpressionsBasedModel` | JVM | `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC`, `FLOATING_POINT_REALS`, `INCREMENTAL_ASSERTIONS`, `INCREMENTAL_OPTIMIZATION`, `CONVEX_QP`, `CONVEX_MIQP` |
@@ -53,7 +54,7 @@ All backend classes implement `availability`, `support`, `createSolver`, `isAvai
 | `ChocoStore()` | Companion `DESCRIPTOR` identifies its separate store capabilities under `choco/direct`; operations follow the [store contract](solver-api.md#constraint-stores) |
 | `OrToolsMipBackend.scip()`, `.highs(solveLimitMillis)` | `SCIP` and `HIGHS` companion descriptors; `solveLimitMillis` is null for interruptible SCIP and the required positive engine limit for HiGHS |
 
-`HighsNativeBackend` and `HighsJsBackend.load()` expose the direct [HiGHS C API and Wasm routes](../explanation/backends/highs.md); `HighsRoutes.NATIVE` and `WASM` provide descriptors without loading a runtime.
+`HighsDirectBackend`, `HighsNativeBackend` and `HighsJsBackend.load()` expose the direct [HiGHS C API and Wasm routes](../explanation/backends/highs.md); `HighsRoutes.DIRECT`, `NATIVE` and `WASM` provide descriptors without loading a runtime.
 
 `OjAlgoBackend()` exposes the JVM-only [ojAlgo route](../explanation/backends/ojalgo.md);
 `OjAlgoRoutes.DIRECT` provides its descriptor, also as a Java static field.
@@ -71,7 +72,7 @@ These are adapter limits, often more conservative than an engine's advertised ra
 | `cp-sat/direct` | Checked magnitude at most `2^61` | Boolean/integer only |
 | `choco/direct`, `ChocoStore` | Checked magnitude at most `10^7` | Boolean/integer only |
 | `scip/or-tools`, `highs/or-tools` | Integer-only lowering: checked margin `10^6` for literals, coefficients, bounds and derived rows; affine products only | Real models use shared linear lowering with explicit numeric tolerance; no logic, globals, sparse integer domains or strict real inequalities |
-| `highs/native`, `highs/wasm` | Contiguous finite integer domains and affine rows; integer-only decoded rows must hold exactly | LP/MILP and continuous convex QP with explicit numeric tolerance for reals; no strict real inequalities, logic or globals |
+| `highs/direct`, `highs/native`, `highs/wasm` | Contiguous finite integer domains and affine rows; integer-only decoded rows must hold exactly | LP/MILP and continuous convex QP with explicit numeric tolerance for reals; no strict real inequalities, logic or globals |
 | `ojalgo/direct` | Contiguous finite integer domains and affine rows; integer-only decoded rows must hold exactly | LP/MILP and convex QP/MIQP; reals require explicit numeric tolerance; strict real inequalities and nonconvex QP are rejected |
 | `gecode/minizinc`, `gecode/minizinc-js-cli` | Symmetric maximum absolute integer `2,147,483,646` | Boolean/integer only |
 | `chuffed/minizinc`, `chuffed/minizinc-wasm` | Symmetric maximum absolute integer `499,999,999`; ±500,000,000 are reserved sentinels | Boolean/integer only |
@@ -125,8 +126,11 @@ pivots. AutoBackend closes active batch jobs as well as owned streams and sessio
 remaining timeout and races propagate cancellation to losers. HiGHS Wasm on Node runs in a terminable worker
 with an outer deadline that covers worker startup. Browser HiGHS runs synchronously and requires an engine time
 limit to bound search; cancellation and close cannot preempt that call. Native HiGHS tests now provision the
-pinned C library automatically. HiGHS 1.12.0 Native continuous QP does not invoke the registered interrupt
-callbacks, so that family still requires a finite timeout to bound cancellation latency; see [Native provisioning](../explanation/backends/highs.md#native-test-provisioning).
+pinned C library automatically. The JVM C API route loads `KT_CONSTRAINTS_HIGHS_LIBRARY` when set, otherwise it extracts HiGHS and sibling
+libraries from the OR-Tools runtime jar (Linux x64, macOS Arm64 and Windows x64). One C library is loaded per
+process. Bundled HiGHS 1.12 continuous QP needs a finite timeout to bound cancellation and closure; HiGHS 1.16
+supports prompt QP interruption on JVM and Native. Deadlines include translation and adapter setup, and an
+exhausted budget returns `UNKNOWN`/`TIMEOUT` before execution. See [HiGHS runtimes](../explanation/backends/highs.md).
 
 HiGHS through OR-Tools cannot be interrupted by OR-Tools: its constructor requires a positive per-solve limit. Closing returns promptly, but an abandoned engine call may run until that limit. MiniZinc JS permits one owning backend at a time; close it before loading another.
 

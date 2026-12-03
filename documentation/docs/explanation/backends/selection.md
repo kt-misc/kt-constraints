@@ -12,11 +12,11 @@ Registration order breaks ties and covers unmeasured classes. The default loader
 
 | Platform | Registration order | Optional additions |
 |---|---|---|
-| JVM | `cp-sat/direct`, `choco/direct`, `kotlin/direct`, `ojalgo/direct`, `z3/direct`, `scip/or-tools`, `highs/or-tools` | If `MINIZINC_EXECUTABLE` is set, appended: `gecode/minizinc`, `chuffed/minizinc`, `cp-sat/minizinc`, `highs/minizinc`, `cbc/minizinc`, in that order |
+| JVM | `cp-sat/direct`, `choco/direct`, `kotlin/direct`, `ojalgo/direct`, `z3/direct`, `scip/or-tools`, `highs/or-tools`, `highs/direct` | If `MINIZINC_EXECUTABLE` is set, appended: `gecode/minizinc`, `chuffed/minizinc`, `cp-sat/minizinc`, `highs/minizinc`, `cbc/minizinc`, in that order |
 | JS | `kotlin/direct`, `highs/wasm`, `z3/wasm`; Wasm modules load asynchronously | On Node, Gecode `gecode/minizinc-js-cli` after HiGHS and before Z3 when `MINIZINC_EXECUTABLE` is set |
 | Native | `kotlin/direct`, `highs/native`, `z3/native` | If `MINIZINC_EXECUTABLE` is set, appended: the same five MiniZinc routes as the JVM; they start processes on Linux and macOS only |
 
-The default HiGHS instance has a mandatory 60,000 ms backend limit because OR-Tools cannot interrupt it. Browser Chuffed through MiniZinc requires explicit loading. `AutoBackend.load()` and its blocking counterpart use the recorded per-class heuristic. Eligibility checks in step 3 run before scoring: a preference cannot opt a real model into floating-point solving. Pass `RankingPolicy.REGISTRATION_ORDER` to preserve only the registration order, or `RankingPolicy.DEFAULT` for the general feature heuristics. On JS, a Z3 Wasm module that cannot start is left out instead of failing the load.
+The default `highs/or-tools` instance has a mandatory 60,000 ms backend limit because OR-Tools cannot interrupt it. Browser Chuffed through MiniZinc requires explicit loading. `AutoBackend.load()` and its blocking counterpart use the recorded per-class heuristic. Eligibility checks in step 3 run before scoring: a preference cannot opt a real model into floating-point solving. Pass `RankingPolicy.REGISTRATION_ORDER` to preserve only the registration order, or `RankingPolicy.DEFAULT` for the general feature heuristics. On JS, a Z3 Wasm module that cannot start is left out instead of failing the load.
 
 Loading happens before a solve. A JS runtime initialization failure can throw before the portfolio exists; fallback does not recover from a failure of `AutoBackend.load()` itself. Availability and support are checked later for each model. Closing `AutoBackend` closes its closeable registered backends and their runtimes.
 

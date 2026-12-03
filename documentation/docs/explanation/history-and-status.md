@@ -52,6 +52,12 @@ A C shared-library facade exposed a smaller modelling and solving surface throug
 
 Release configuration adopted GitHub Packages for Maven and npm artifacts and release archives for the C library. Maven Central and npmjs remain separately gated distribution targets. Reserved backend modules are excluded from the published module set.
 
+HiGHS gained a JVM C API route through JNA, sharing exact QP translation, numerical answer validation and
+resolving sessions with Native and Wasm. It loads a configured C library or the HiGHS 1.12 bundled in OR-Tools.
+HiGHS 1.16 enables QP interruption through callbacks; 1.12 QP cancellation and closure remain bounded by the
+engine time limit. Floating-point solve deadlines now include translation and adapter setup, and diagonal
+Hessian convexity is classified exactly without dense elimination.
+
 ## Current status
 
 “Implemented” here describes source functionality and its existing tests, not universal support on every route or a guarantee of API stability. Availability and numeric restrictions remain route-specific.
@@ -76,7 +82,7 @@ Release configuration adopted GitHub Packages for Maven and npm artifacts and re
 | Platform reach | Partial | JVM, Kotlin/JS and desktop Native integrations; iOS compilation does not provision Z3; Kotlin/Wasm targets await dependencies and binding work |
 | Distribution | Partial | Release configuration for GitHub Packages and C release archives; Maven Central and npmjs publication remain planned |
 | Portable model serialization | Planned | No versioned interchange format, identity remapping implementation or portable model fingerprint |
-| Additional adapters | Partial | Direct HiGHS on Kotlin/Native (C API) and JavaScript (Wasm) implemented; FlatZinc interchange and Gurobi planned |
+| Additional adapters | Partial | Direct HiGHS on JVM (C API through JNA), Kotlin/Native (C API) and JavaScript (Wasm) implemented; FlatZinc interchange and Gurobi planned |
 | Broader theories and optimization | Planned | Arrays, strings, sets, uninterpreted symbols, quantifiers and richer bit-vector operations are outside the current model API; nonconvex quadratic and other nonlinear real objectives are not supported unless exactly linearizable; bounded nonlinear integer objectives are implemented |
 | External logic-engine adapters | Planned outside this repository | Store primitives exist; no bundled logic runtime or 2p-Kt adapter |
 

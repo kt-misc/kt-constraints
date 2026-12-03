@@ -1,10 +1,11 @@
 # HiGHS C API and Wasm
 
-`:solve-highs` (artifact `kt-constraints-solve-highs`) provides two direct HiGHS routes. They share exact
-`LinearProgram` lowering and answer validation, while execution uses platform bindings.
+`:solve-highs` (artifact `kt-constraints-solve-highs`) provides three direct HiGHS routes. They share exact
+linear and quadratic lowering and answer validation, while execution uses platform bindings.
 
 | Route | Entry point | Runtime |
 |---|---|---|
+| `highs/direct` | `HighsDirectBackend(libraryPath)` | HiGHS C API through JNA on JVM |
 | `highs/native` | `HighsNativeBackend(libraryPath)` | HiGHS shared library loaded through its C API |
 | `highs/wasm` | `HighsJsBackend.load()` | Asynchronously initialized `highs` npm Wasm module |
 
@@ -13,12 +14,12 @@ Kotlin/JS can load the Wasm backend directly; the TypeScript facade has no HiGHS
 
 ## Models and evidence
 
-Both descriptors declare `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC` and
+All descriptors declare `SATISFACTION`, `OPTIMIZATION`, `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC` and
 `FLOATING_POINT_REALS`, plus continuous convex quadratic optimization. They accept conjunctions of affine
 relations with integer or real linear objectives, and convex quadratic objectives over continuous columns.
 Mixed-integer quadratic objectives, reified relations, globals, bit-vectors, products in constraints and integer
-domains with holes are rejected. They offer neither
-exhaustive enumeration nor incremental sessions or stores. Streams expose at most one returned incumbent and
+domains with holes are rejected. Incremental sessions retain assertions and solve each snapshot with a fresh
+engine. They offer neither exhaustive enumeration nor stores. Streams expose at most one returned incumbent and
 then completion, rather than live improvements from HiGHS.
 
 Real models require explicit `SolveOptions.numericTolerance`. Without it they are rejected, including during
@@ -34,11 +35,18 @@ interpretation.
 
 Native uses `KT_CONSTRAINTS_HIGHS_LIBRARY`, an explicit constructor path, or the platform loader name
 (`libhighs.so`, `libhighs.dylib`, `libhighs.dll`). Availability loads the library; it does not install one.
-Only one HiGHS library path can be loaded per process. Native execution runs on an IO thread and uses HiGHS
-simplex/IPM/MIP interrupt callbacks for cancellation. The provisioned HiGHS 1.12.0 continuous-QP solver does
-not invoke those callbacks: a direct 2,500-column QP probe ran to its five-second time limit with zero callback
-invocations. Native continuous-QP cancellation and closure therefore wait for the engine call to return; use a
-finite timeout to bound that call. Prompt cancellation for that family remains unresolved.
+The JVM C API route uses an explicit constructor path or `KT_CONSTRAINTS_HIGHS_LIBRARY`, otherwise it extracts
+HiGHS and sibling libraries from the pinned OR-Tools runtime jar. Supported bundled hosts are Linux x64, macOS
+Arm64 and Windows x64. Missing resources or load failures produce an unavailable result with a reason.
+Only one HiGHS library path can be loaded per process. JVM and Native execution run on IO threads and register
+simplex, IPM and MIP interrupt callbacks. HiGHS 1.16 adds a QP interrupt callback, which both bindings register
+when supported. Bundled HiGHS 1.12 lacks it: continuous QP cancellation and closure wait for the engine call to
+return, so use a finite timeout to bound that call. The QP interruption tests report cancellation and closure as
+unsupported on 1.12, while retaining timeout coverage; all run with 1.16.
+
+Solve deadlines include exact model translation and adapter setup. An exhausted budget returns
+`UNKNOWN`/`TIMEOUT` without running the engine. Diagonal Hessians use exact sign classification without a dense
+matrix, and each solve builds its quadratic program once.
 
 On Node, each Wasm solve owns a `worker_threads` worker. It receives structured numeric data and initializes its
 own HiGHS module; source-model decoding and validation remain on the caller. The engine receives `time_limit`,
@@ -49,8 +57,8 @@ cost to each solve and requires Node package resolution for `highs`.
 In browsers, the npm module still runs synchronously on the JavaScript thread. Its engine time limit bounds
 search, but coroutine cancellation, close and UI events cannot run until control returns to the event loop.
 Use a finite `SolveOptions.timeoutMillis`; a null timeout leaves that browser call unbounded. The adapter does
-not supply a browser worker bundle or an asset-loading protocol for the npm package. Neither direct route has
-the mandatory constructor limit of the OR-Tools wrapper. Both set relative and absolute MIP gaps to zero.
+not supply a browser worker bundle or an asset-loading protocol for the npm package. None of these direct routes has
+the mandatory constructor limit of the OR-Tools wrapper. All set relative and absolute MIP gaps to zero.
 
 ## Native test provisioning
 
@@ -63,11 +71,12 @@ The corresponding macOS Arm64 and Windows x64 tasks use their matching runtime a
 On Linux the library is `solve-highs/build/highs-native/linuxX64/libhighs.so.1`. The pinned OR-Tools
 9.15.6755 artifact reports HiGHS **1.12.0**. Its `ldd` dependencies on the verified Linux host are only system
 libraries (`libpthread`, `libstdc++`, `libm`, `libgcc_s`, `libc` and the dynamic loader); no sibling library is
-needed there. Extraction retains the artifact's siblings for hosts whose library loader needs them. Applications
+needed there. Extraction retains the artifact's siblings for hosts whose library loader needs them. Native applications
 must still provision their own library or explicitly point to the extracted test library; extraction is test setup,
 not an application installation step.
 
-Automatic defaults try these routes after Kotlin and before Z3 on JS and Native. JS loading omits a module that
+Automatic defaults register `highs/direct` after `highs/or-tools` on JVM, and the Wasm and Native routes after
+Kotlin and before Z3 on their platforms. The JVM benchmark orders await a separate benchmark run. JS loading omits a module that
 fails initialization. Runtime availability and model support still apply separately. See [selection](selection.md),
 [configuration](../../reference/configuration.md), [platform coverage](../../reference/platform-availability.md)
 and [recorded benchmarks](../../reference/benchmarks.md).

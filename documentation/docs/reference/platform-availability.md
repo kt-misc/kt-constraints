@@ -9,6 +9,7 @@ Each ✅ below records real-engine test coverage described by the repository val
 | `choco/direct`                | ✅        | ✅              | ✅          | —    | —        | —                | —                  | —                  |
 | `scip/or-tools`               | ✅        | ✅              | ✅          | —    | —        | —                | —                  | —                  |
 | `highs/or-tools`              | ✅        | ✅              | ✅          | —    | —        | —                | —                  | —                  |
+| `highs/direct`                | ✅        |                 |             | —    | —        | —                | —                  | —                  |
 | `ojalgo/direct`               | ✅        |                 |             | —    | —        | —                | —                  | —                  |
 | `z3/wasm`                     | —         | —               | —           | ✅   | ✅       | —                | —                  | —                  |
 | `z3/native`                   | —         | —               | —           | —    | —        | ✅               | ✅                 | ✅                 |
@@ -32,6 +33,10 @@ LP/MILP support follows route semantics as well as platform reach: Kotlin and Z3
 
 `OjAlgoSpec` verifies the ojAlgo route locally on JVM Linux with JDK 21, including the shared solver,
 LP/MILP and convex QP/MIQP contracts. Other JVM platforms await runtime evidence.
+
+`HighsDirectSpec` verifies the JVM C API route on Linux with bundled HiGHS 1.12 and configured HiGHS 1.16,
+including QP timeout contracts on both and QP cancellation and closure on 1.16. The bundled macOS Arm64 and
+Windows x64 libraries are supported by the loader; runtime coverage on those hosts remains unverified.
 
 ## Facades
 
