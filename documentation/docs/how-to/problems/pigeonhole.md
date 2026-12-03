@@ -43,9 +43,10 @@ See [results and statuses](../../reference/results-and-statuses.md).
     Read [Use incremental sessions](../incremental-sessions.md). An **unsat core** is a sufficient
     subset of temporary assumptions that makes the root assertions inconsistent.
 
-Sessions need a route supporting incremental checks, assumptions and unsat cores, such as Z3. `AutoBackend`
-opens each session on its best route with incremental assertions; `withIncrementalSolver` creates such a solver,
-runs the block and closes it.
+Every implemented route supports session checks and temporary assumptions. Native Kotlin and Z3 sessions can supply
+an unsat core. `AutoBackend` ranks each active snapshot and follows its fallback or race strategy;
+`withIncrementalSolver` creates the solver, runs the block and closes it. When a snapshot route supplies no core,
+this example uses the full assumption set already proven inconsistent and rechecks it.
 
 Start a new, satisfiable root model containing only the variables and their domains. Express
 the three pairwise separation rules as temporary assumptions. The following application helper

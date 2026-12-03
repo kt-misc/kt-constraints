@@ -26,7 +26,7 @@ A `check` answers satisfiability, optionally under assumptions that apply only t
 
 On routes declaring `INCREMENTAL_OPTIMIZATION`, `session.optimize` optimizes an integer or real objective over the active assertions. Its objective and assumptions apply to that call only; it returns the same result contract as batch optimization. See [session optimization](../how-to/incremental-sessions.md#4-re-optimize-as-the-session-changes).
 
-Z3 exposes incremental sessions on its JVM, JavaScript and Native routes. The pure-Kotlin route also implements the incremental interface. Neither interface promises domain-change reports. Retaining an assertion stack and narrowing variable domains are different capabilities.
+Every implemented route exposes incremental sessions. Kotlin and Z3 retain native search state where their execution path permits it; other routes retain the assertion stack and solve a fresh snapshot on each call. Session checks and optimizations accept the same `SolveOptions` as batch solving, including explicit tolerance consent for floating-point reals. Neither interface promises domain-change reports. Retaining an assertion stack and narrowing variable domains are different capabilities.
 
 Incrementality suits repeated related questions: a configuration stays fixed while tentative choices change, or a verifier checks several assumptions against a shared base. See [use incremental sessions](../how-to/incremental-sessions.md).
 
