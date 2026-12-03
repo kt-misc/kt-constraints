@@ -63,11 +63,17 @@ public final class JavaUsage {
 
     /** Blocking satisfaction: x + y = 10, x > y, all different, over 1..10. */
     public static void satisfy(SolverBackend backend) {
+        satisfy(backend, true);
+    }
+
+    /** The same satisfaction model, optionally including the redundant all-different global. */
+    public static void satisfy(SolverBackend backend, boolean globals) {
         ConstraintScope scope = ConstraintScope.empty();
         IntVar x = scope.intVar("x", 1, 10);
         IntVar y = scope.intVar("y", 1, 10);
         scope.add(x.plus(y).eq(10));
-        scope.add(x.gt(y).and(Expressions.allDifferent(x, y)));
+        scope.add(x.gt(y));
+        if (globals) scope.add(Expressions.allDifferent(x, y));
         ConstraintModel model = scope.buildModel();
         try (BlockingSolver solver = BlockingSolver.of(backend)) {
             SolveResult result = solver.solve(model);

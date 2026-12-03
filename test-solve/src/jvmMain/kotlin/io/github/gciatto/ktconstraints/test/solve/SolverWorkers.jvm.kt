@@ -10,6 +10,7 @@ internal actual suspend fun awaitSolverWorkers(engine: String) {
             "z3" -> "kt-constraints-z3"
             "cp-sat" -> "kt-constraints-cp-sat"
             "scip" -> "kt-constraints-mip"
+            "highs" -> "kt-constraints-highs"
             "ojalgo" -> "kt-constraints-ojalgo"
             else -> return
         }

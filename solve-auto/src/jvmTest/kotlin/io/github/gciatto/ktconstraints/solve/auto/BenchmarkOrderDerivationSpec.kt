@@ -26,6 +26,7 @@ class BenchmarkOrderDerivationSpec :
                         "z3/direct",
                         "scip/or-tools",
                         "highs/or-tools",
+                        "highs/direct",
                     ),
                 Runtime.NODE to listOf("kotlin/direct", "highs/wasm", "gecode/minizinc-js-cli", "z3/wasm"),
                 Runtime.NATIVE to listOf("kotlin/direct", "highs/native", "z3/native"),

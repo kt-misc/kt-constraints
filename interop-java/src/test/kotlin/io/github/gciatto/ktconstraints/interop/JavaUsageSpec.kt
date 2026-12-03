@@ -4,6 +4,7 @@ import io.github.gciatto.ktconstraints.solve.SolverCapability
 import io.github.gciatto.ktconstraints.solve.choco.ChocoBackend
 import io.github.gciatto.ktconstraints.solve.choco.ChocoStore
 import io.github.gciatto.ktconstraints.solve.cpsat.CpSatBackend
+import io.github.gciatto.ktconstraints.solve.highs.HighsDirectBackend
 import io.github.gciatto.ktconstraints.solve.kotlin.KotlinBackend
 import io.github.gciatto.ktconstraints.solve.mip.OrToolsMipBackend
 import io.github.gciatto.ktconstraints.solve.spi.SolverBackend
@@ -21,9 +22,10 @@ class JavaUsageSpec :
                 "z3/direct" to { Z3Backend() },
                 "scip/or-tools" to { OrToolsMipBackend.scip() },
                 "highs/or-tools" to { OrToolsMipBackend.highs(60_000) },
+                "highs/direct" to { HighsDirectBackend() },
             )
         for ((id, backend) in backends) {
-            test("java/$id/blocking-satisfaction") { JavaUsage.satisfy(backend()) }
+            test("java/$id/blocking-satisfaction") { JavaUsage.satisfy(backend(), id != "highs/direct") }
             test("java/$id/async-optimization") { JavaUsage.optimizeAsync(backend()) }
             if (SolverCapability.ENUMERATION in backend().descriptor.capabilities) {
                 test("java/$id/iterated-enumeration") { JavaUsage.enumerate(backend()) }

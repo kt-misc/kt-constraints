@@ -31,8 +31,17 @@ class AutoBackendJvmSpec :
         fun reals() = ConstraintModel.of { add(RealLessThan(RealLiteral(Rational.of(1, 2)), realVar("r"))) }
 
         test("defaults/jvm-registration-order-follows-the-recorded-benchmarks") {
-            DefaultBackends.load().take(7).map { it.descriptor.id } shouldBe
-                listOf("cp-sat/direct", "choco/direct", "kotlin/direct", "ojalgo/direct", "z3/direct", "scip/or-tools", "highs/or-tools")
+            DefaultBackends.load().take(8).map { it.descriptor.id } shouldBe
+                listOf(
+                    "cp-sat/direct",
+                    "choco/direct",
+                    "kotlin/direct",
+                    "ojalgo/direct",
+                    "z3/direct",
+                    "scip/or-tools",
+                    "highs/or-tools",
+                    "highs/direct",
+                )
         }
 
         test("defaults/jvm-feature-policy-ranks-routes-by-model-features") {

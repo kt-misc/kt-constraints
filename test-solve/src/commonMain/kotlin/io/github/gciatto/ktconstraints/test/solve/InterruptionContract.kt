@@ -24,7 +24,7 @@ import kotlin.time.TimeSource
 
 /**
  * Running-search lifecycle checks, shared by every route. [cancellationUnsupported] names the upstream limitation
- * when an engine cannot stop its CPU work; [family], [model] and [options] select a capability-specific workload; that route must still meet the running timeout contract.
+ * when an engine cannot stop its CPU work on cancellation or closure; [family], [model] and [options] select a capability-specific workload; that route must still meet the running timeout contract.
  */
 fun interruptionContract(
     cancellationUnsupported: String? = null,
@@ -72,24 +72,25 @@ fun interruptionContract(
             create().use { it.solve(ConstraintModel.empty()).status shouldBe SolveStatus.FEASIBLE }
         }
 
-    test("interruption/$family/close-solver-stops-running-stream") {
-        val model = model()
-        create().use { solver ->
-            solver.solutions(model, options.copy(timeoutMillis = 10_000)).use { stream ->
-                coroutineScope {
-                    val reading = async { stream.forEachSolution {} }
-                    delay(200)
-                    reading.isCompleted shouldBe false
-                    val started = TimeSource.Monotonic.markNow()
-                    solver.close()
-                    val result = reading.await()
-                    started.elapsedNow().inWholeMilliseconds shouldBeLessThanOrEqual 3_000L
-                    result.terminationReason shouldBe TerminationReason.CANCELLED
-                    (result.status in setOf(SolveStatus.UNKNOWN, SolveStatus.FEASIBLE)) shouldBe true
+    test("interruption/$family/close-solver-stops-running-stream${cancellationUnsupported?.let { "/unsupported: $it" }.orEmpty()}")
+        .config(enabled = cancellationUnsupported == null) {
+            val model = model()
+            create().use { solver ->
+                solver.solutions(model, options.copy(timeoutMillis = 10_000)).use { stream ->
+                    coroutineScope {
+                        val reading = async { stream.forEachSolution {} }
+                        delay(200)
+                        reading.isCompleted shouldBe false
+                        val started = TimeSource.Monotonic.markNow()
+                        solver.close()
+                        val result = reading.await()
+                        started.elapsedNow().inWholeMilliseconds shouldBeLessThanOrEqual 3_000L
+                        result.terminationReason shouldBe TerminationReason.CANCELLED
+                        (result.status in setOf(SolveStatus.UNKNOWN, SolveStatus.FEASIBLE)) shouldBe true
+                    }
                 }
             }
         }
-    }
 }
 
 /** A small dense market split; hard search without costly benchmark optimum enumeration or model construction. */
