@@ -32,7 +32,7 @@ class KotlinQuadraticStreamSpec :
                 val relaxation =
                     object : Relaxation by delegate {
                         /** Simulates an uncertified root or child, retaining real QP evidence for the root when requested. */
-                        override fun solve(
+                        override suspend fun solve(
                             score: Map<Int, Rational>,
                             bounds: List<Relaxation.Tightening>,
                             feasibility: Boolean,

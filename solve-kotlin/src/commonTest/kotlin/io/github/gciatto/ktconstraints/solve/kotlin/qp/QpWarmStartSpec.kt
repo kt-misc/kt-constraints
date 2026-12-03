@@ -152,7 +152,7 @@ class QpWarmStartSpec :
                         }
                     }
 
-                    override fun solve(
+                    override suspend fun solve(
                         score: Map<Int, Rational>,
                         bounds: List<Relaxation.Tightening>,
                         feasibility: Boolean,

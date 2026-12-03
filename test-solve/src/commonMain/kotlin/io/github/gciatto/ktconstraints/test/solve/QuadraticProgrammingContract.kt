@@ -25,6 +25,9 @@ fun quadraticProgrammingContract(
     create: () -> ConstraintSolver,
 ) = funSpec {
     val options = if (tolerance == null) SolveOptions.DEFAULT else SolveOptions(numericTolerance = tolerance)
+    if (mixedInteger) {
+        include(interruptionContract(family = "miqp", options = options, model = { interruptionModel("miqp") }, create = create))
+    }
     withTests(nameFn = { "quadratic-contract/${it.name}" }, QUADRATIC_CASES) { case ->
         val model = ConstraintModel.of(case.build)
         val unsupported = (!mixedInteger && case.name.startsWith("miqp/")) || (!nonconvex && case.name.startsWith("nonconvex/"))

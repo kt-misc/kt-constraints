@@ -12,7 +12,7 @@ import kotlin.random.Random
 
 class ActiveSetQpSolverSpec :
     FunSpec({
-        fun optimal(
+        suspend fun optimal(
             model: ConstraintModel,
             value: Rational,
             point: List<Rational>? = null,

@@ -22,14 +22,19 @@ import io.kotest.matchers.shouldNotBe
  * every known optimum exactly, with assignments validated independently against constraints and objective.
  * Floating-point routes run under [tolerance]: optima must match within a relative `1e-6`, the reported objective
  * must equal the objective of the returned values exactly, and strict inequalities must be rejected. Routes that do
+ * [cancellationUnsupported] documents an upstream engine interruption limitation. Routes that do
  * not yet optimize mixed-integer programs pass `mixedInteger = false` and must reject them.
  */
 fun linearProgrammingContract(
     tolerance: NumericTolerance? = null,
     mixedInteger: Boolean = true,
+    cancellationUnsupported: String? = null,
     create: () -> ConstraintSolver,
 ) = funSpec {
     val options = if (tolerance == null) SolveOptions.DEFAULT else SolveOptions(numericTolerance = tolerance)
+    if (mixedInteger) {
+        include(interruptionContract(cancellationUnsupported, "milp", options, { interruptionModel("milp") }, create))
+    }
     withTests(nameFn = { "linear-contract/${it.name}" }, LINEAR_CASES) { case ->
         val model = ConstraintModel.of(case.build)
         if (!mixedInteger && case.name.startsWith("milp/")) {

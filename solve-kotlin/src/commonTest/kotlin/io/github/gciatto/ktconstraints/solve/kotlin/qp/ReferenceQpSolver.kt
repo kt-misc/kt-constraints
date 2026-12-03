@@ -9,7 +9,7 @@ import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 /** Small exact oracle, enumerating at most ten inequalities including column bounds. */
 internal object ReferenceQpSolver {
     /** Rejects integer columns, strict rows and objectives that are nonconvex in their optimization direction. */
-    fun solve(program: QuadraticProgram): QpResult {
+    suspend fun solve(program: QuadraticProgram): QpResult {
         val problem = QuadraticProblem(program)
         require(problem.supported && problem.convex) { "Reference QP requires a convex continuous program without strict rows" }
         val rows = problem.inequalities + problem.equalities
@@ -27,7 +27,7 @@ internal object ReferenceQpSolver {
         return recession(program, problem, x)
     }
 
-    private fun candidate(
+    private suspend fun candidate(
         problem: QuadraticProblem,
         active: List<Int>,
     ): QpResult.Optimal? {
@@ -43,7 +43,7 @@ internal object ReferenceQpSolver {
         )
     }
 
-    private fun recession(
+    private suspend fun recession(
         program: QuadraticProgram,
         problem: QuadraticProblem,
         x: List<Rational>,

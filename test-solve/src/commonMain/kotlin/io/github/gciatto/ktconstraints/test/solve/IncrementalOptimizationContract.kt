@@ -26,6 +26,8 @@ fun incrementalOptimizationContract(
     logic: Boolean = true,
     create: () -> IncrementalConstraintSolver,
 ) = funSpec {
+    include(incrementalInterruptionContract(create))
+
     fun coefficients(vararg values: Long) = values.map { BigInteger.of(it) }
 
     test("incremental-optimization/optima-follow-edits-and-checkpoints") {

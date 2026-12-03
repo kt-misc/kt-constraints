@@ -44,9 +44,10 @@ fun mipRoute(
     id: String,
     backend: () -> OrToolsMipBackend,
 ) = funSpec {
-    include(solverContract(enumeration = false) { backend().createSolver() })
+    val unsupported = "OR-Tools HiGHS lacks interruption; mandatory per-solve limit".takeIf { id == "highs/or-tools" }
+    include(solverContract(enumeration = false, cancellationUnsupported = unsupported) { backend().createSolver() })
     include(incrementalBackendContract(floatingPoint = true, globals = true, affineOnly = false) { backend() })
-    include(linearProgrammingContract(NumericTolerance()) { backend().createSolver() })
+    include(linearProgrammingContract(NumericTolerance(), cancellationUnsupported = unsupported) { backend().createSolver() })
 
     test("$id/runtime-is-available-and-does-not-enumerate") {
         val instance = backend()

@@ -18,6 +18,8 @@ import io.github.gciatto.ktconstraints.solve.spi.ranking.RankingPolicy
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
 import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalInterruptionContract
+import io.github.gciatto.ktconstraints.test.solve.interruptionContract
 import io.github.gciatto.ktconstraints.test.solve.linearProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.assertions.throwables.shouldThrow
@@ -28,6 +30,9 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import org.gciatto.kt.math.BigInteger
 import kotlin.time.TimeSource
 
@@ -139,6 +144,30 @@ class AutoBackendSpec :
                 AutoBackend(listOf(KotlinBackend()))
             },
         )
+        include(incrementalInterruptionContract { AutoBackend(listOf(KotlinBackend())).createSolver() })
+        include(
+            interruptionContract(family = "integer-race") {
+                AutoBackend(listOf(KotlinBackend()), AutoStrategy.Race(1)).createSolver()
+            },
+        )
+        for (strategy in listOf(AutoStrategy.Fallback, AutoStrategy.Race(2))) {
+            test("auto/$strategy/close-cancels-batch-search-and-joins-routes") {
+                val log = AutoLog()
+                val routes = List(2) { ScriptedBackend("waiting$it", 60_000, log, script = unknown) }
+                AutoBackend(routes, strategy).createSolver().use { solver ->
+                    coroutineScope {
+                        val running = async { solver.solve(satisfaction) }
+                        delay(200)
+                        running.isCompleted shouldBe false
+                        solver.close()
+                        running.join()
+                        running.isCancelled shouldBe true
+                        log.running shouldBe 0
+                    }
+                }
+            }
+        }
+
         include(linearProgrammingContract { AutoBackend(listOf(KotlinBackend())).createSolver() })
         include(differentialContract("auto/kotlin") { AutoBackend(listOf(KotlinBackend())).createSolver() })
 

@@ -10,7 +10,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 
 class ReferenceQpSolverSpec :
     FunSpec({
-        fun optimal(
+        suspend fun optimal(
             model: ConstraintModel,
             value: Rational,
             point: List<Rational>? = null,
