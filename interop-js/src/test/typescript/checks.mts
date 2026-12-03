@@ -257,6 +257,7 @@ export async function runChecks(backend: Backend, profile: Profile, log: (line: 
                     stale = true;
                 }
                 check(stale, "a restored checkpoint must be stale");
+                check((await session.checkWithOptions([], {timeoutMillis: 10000, solutionLimit: 1})).status === "SATISFIABLE", "session options");
                 const restored = await session.check();
                 const value = restored.solution?.intValueOf(x);
                 check(restored.status === "SATISFIABLE" && value != null && value >= 3n, `restored ${value}`);
@@ -264,7 +265,11 @@ export async function runChecks(backend: Backend, profile: Profile, log: (line: 
                 const large = x.ge(constant(5n));
                 const assumed = await session.check([small, large]);
                 check(assumed.status === "UNSATISFIABLE", `assumptions ${assumed.status}`);
-                check(assumed.unsatCore?.includes(small) === true, "the core must contain the conflicting assumption");
+                if (capabilities.includes("UNSAT_CORES")) {
+                    check(assumed.unsatCore?.includes(small) === true, "the core must contain the conflicting assumption");
+                } else {
+                    check(assumed.unsatCore === null, "re-solving has no core");
+                }
                 check((await session.check([large])).status === "SATISFIABLE", "assumptions hold for one check only");
             } finally {
                 session.close();
@@ -282,6 +287,7 @@ export async function runChecks(backend: Backend, profile: Profile, log: (line: 
                 check((await optimizing.maximize(x)).objective === 10n, "the optimum returns with the frame popped");
                 const z = optimizing.intVar("z", 4n, 8n);
                 optimizing.add(z.le(x));
+                check((await optimizing.minimizeWithOptions(x, [], {timeoutMillis: 10000})).objective === 4n, "session options objective");
                 check((await optimizing.minimize(x)).objective === 4n, "session variables join the session");
                 if (profile.reals) {
                     const realBuilder = new ModelBuilder();
@@ -291,6 +297,13 @@ export async function runChecks(backend: Backend, profile: Profile, log: (line: 
                     try {
                         const exact = await reals.maximizeReal(r);
                         check(exact.status === "OPTIMAL" && exact.realObjective === "3/2", `real ${exact.realObjective}`);
+                        const configured = await reals.maximizeRealWithOptions(r, [], {
+                            timeoutMillis: 10000,
+                            numericTolerance: {feasibility: 1e-6, integrality: 1e-6},
+                        });
+                        check(configured.realObjective === "3/2", "real session options");
+                        check(await rejects(reals.checkWithOptions([], {solutionLimit: 0})), "invalid session solution limit");
+                        check(await rejects(reals.checkWithOptions([], {numericTolerance: {feasibility: -1}})), "invalid session tolerance");
                         check((await reals.maximizeReal(r, [r.le(real("1/3"))])).realObjective === "1/3", "real assumption");
                     } finally {
                         reals.close();

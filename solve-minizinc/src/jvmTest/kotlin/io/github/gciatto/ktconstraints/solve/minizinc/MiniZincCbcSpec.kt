@@ -2,6 +2,7 @@ package io.github.gciatto.ktconstraints.solve.minizinc
 
 import io.github.gciatto.ktconstraints.test.solve.DifferentialCase
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.core.spec.style.FunSpec
 
@@ -14,6 +15,11 @@ class MiniZincCbcSpec :
             test("requires-explicitly-requested-cbc-runtime").config(enabled = false) {}
         } else {
             include(solverContract(enumeration = false) { MiniZincBackend(MiniZincEngine.CBC, executable).createSolver() })
+            include(
+                incrementalBackendContract(floatingPoint = true, globals = true, affineOnly = false, quadratic = false) {
+                    MiniZincBackend(MiniZincEngine.CBC, executable)
+                },
+            )
             include(
                 differentialContract(
                     "cbc/minizinc",

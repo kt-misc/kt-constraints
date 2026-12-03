@@ -17,6 +17,7 @@ import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelExcep
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.test.solve.DifferentialCase
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.linearProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.assertions.throwables.shouldThrow
@@ -30,6 +31,8 @@ private val CAPABILITIES =
     setOf(
         SolverCapability.SATISFACTION,
         SolverCapability.OPTIMIZATION,
+        SolverCapability.INCREMENTAL_ASSERTIONS,
+        SolverCapability.INCREMENTAL_OPTIMIZATION,
         SolverCapability.INTEGER_ARITHMETIC,
         SolverCapability.GLOBAL_CONSTRAINTS,
         SolverCapability.REAL_ARITHMETIC,
@@ -42,6 +45,7 @@ fun mipRoute(
     backend: () -> OrToolsMipBackend,
 ) = funSpec {
     include(solverContract(enumeration = false) { backend().createSolver() })
+    include(incrementalBackendContract(floatingPoint = true, globals = true, affineOnly = false) { backend() })
     include(linearProgrammingContract(NumericTolerance()) { backend().createSolver() })
 
     test("$id/runtime-is-available-and-does-not-enumerate") {

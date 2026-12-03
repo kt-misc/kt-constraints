@@ -15,6 +15,7 @@ import io.github.gciatto.ktconstraints.solve.result.TerminationReason
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.test.solve.DifferentialCase
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.linearProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.quadraticProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
@@ -32,6 +33,9 @@ import kotlin.random.Random
 class OjAlgoSpec :
     FunSpec({
         include(solverContract(enumeration = false, globals = false) { OjAlgoBackend().createSolver() })
+        include(
+            incrementalBackendContract(floatingPoint = true, globals = false, quadratic = true, mixedInteger = true) { OjAlgoBackend() },
+        )
         include(linearProgrammingContract(NumericTolerance()) { OjAlgoBackend().createSolver() })
         include(quadraticProgrammingContract(NumericTolerance(), mixedInteger = true) { OjAlgoBackend().createSolver() })
 

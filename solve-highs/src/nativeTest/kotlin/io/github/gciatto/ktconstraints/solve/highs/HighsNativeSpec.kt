@@ -7,6 +7,7 @@ import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.result.TerminationReason
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.linearProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.quadraticProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
@@ -31,6 +32,7 @@ class HighsNativeSpec :
             test("highs-native/requires-KT_CONSTRAINTS_HIGHS_LIBRARY").config(enabled = false) {}
         } else {
             include(solverContract(enumeration = false, globals = false) { HighsNativeBackend().createSolver() })
+            include(incrementalBackendContract(floatingPoint = true, globals = false, quadratic = true) { HighsNativeBackend() })
             include(linearProgrammingContract(NumericTolerance()) { HighsNativeBackend().createSolver() })
             include(quadraticProgrammingContract(NumericTolerance(), mixedInteger = false) { HighsNativeBackend().createSolver() })
 

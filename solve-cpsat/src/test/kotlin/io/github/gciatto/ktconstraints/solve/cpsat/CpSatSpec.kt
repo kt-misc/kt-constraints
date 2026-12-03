@@ -24,6 +24,7 @@ import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelExcep
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.oracle.enumerate
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.assertions.throwables.shouldThrow
@@ -38,6 +39,7 @@ import org.gciatto.kt.math.BigInteger
 class CpSatSpec :
     FunSpec({
         include(solverContract { CpSatBackend().createSolver() })
+        include(incrementalBackendContract(floatingPoint = false, globals = true, quadratic = false) { CpSatBackend() })
 
         test("cp-sat/runtime-is-available-and-identifies-the-direct-route") {
             val backend = CpSatBackend()
@@ -47,6 +49,8 @@ class CpSatSpec :
                 setOf(
                     SolverCapability.SATISFACTION,
                     SolverCapability.OPTIMIZATION,
+                    SolverCapability.INCREMENTAL_ASSERTIONS,
+                    SolverCapability.INCREMENTAL_OPTIMIZATION,
                     SolverCapability.ENUMERATION,
                     SolverCapability.INTEGER_ARITHMETIC,
                     SolverCapability.GLOBAL_CONSTRAINTS,

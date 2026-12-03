@@ -6,6 +6,7 @@ import io.github.gciatto.ktconstraints.solve.result.TerminationReason
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendUnavailableException
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
@@ -51,6 +52,7 @@ class MiniZincJsSpec :
             val loaded = { backend ?: throw IllegalStateException("MiniZinc JS runtime did not load: $loadFailure", loadFailure) }
             afterSpec { backend?.close() }
             include(solverContract { loaded().createSolver() })
+            include(incrementalBackendContract(floatingPoint = false, globals = true, quadratic = false) { loaded() })
             test("js/route-identifies-the-actual-transport") {
                 val selected = loaded()
                 selected.descriptor.id shouldBe if (browser) "chuffed/minizinc-wasm" else "gecode/minizinc-js-cli"

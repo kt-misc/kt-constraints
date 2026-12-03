@@ -11,8 +11,7 @@ import io.github.gciatto.ktconstraints.solve.SolverCapability
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
-import io.github.gciatto.ktconstraints.test.solve.incrementalContract
-import io.github.gciatto.ktconstraints.test.solve.incrementalOptimizationContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.linearProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.quadraticProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
@@ -23,6 +22,16 @@ import org.gciatto.kt.math.BigInteger
 class KotlinBackendSpec :
     FunSpec({
         include(solverContract(realObjectives = true) { KotlinBackend().createSolver() })
+        include(
+            incrementalBackendContract(
+                floatingPoint = false,
+                globals = true,
+                quadratic = true,
+                mixedInteger = true,
+            ) {
+                KotlinBackend()
+            },
+        )
         include(linearProgrammingContract { KotlinBackend().createSolver() })
         include(
             quadraticProgrammingContract(mixedInteger = SolverCapability.CONVEX_MIQP in KotlinBackend().descriptor.capabilities) {
@@ -30,8 +39,6 @@ class KotlinBackendSpec :
             },
         )
         include(differentialContract("kotlin") { KotlinBackend().createSolver() })
-        include(incrementalContract { KotlinBackend().createSolver() })
-        include(incrementalOptimizationContract { KotlinBackend().createSolver() })
 
         test("quadratic-programs-beyond-active-set-enumeration-are-optimal") {
             // Least squares towards (1, 2, …, 8) inside the box [0, 4]⁸: sixteen bounds, the upper half active.

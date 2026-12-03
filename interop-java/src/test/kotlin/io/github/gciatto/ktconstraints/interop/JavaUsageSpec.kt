@@ -37,7 +37,8 @@ class JavaUsageSpec :
         test("java/z3/direct/incremental-session") { JavaUsage.sessions(Z3Backend()) }
         test("java/z3/direct/session-optimization") { JavaUsage.sessionOptimization(Z3Backend()) }
         test("java/kotlin/direct/session-optimization") { JavaUsage.sessionOptimization(KotlinBackend()) }
-        test("java/choco/direct/sessions-are-refused") { JavaUsage.sessionsUnsupported(ChocoBackend()) }
+        test("java/choco/direct/incremental-session") { JavaUsage.sessions(ChocoBackend()) }
+        test("java/choco/direct/session-optimization") { JavaUsage.sessionOptimization(ChocoBackend()) }
         test("java/choco/direct/propagating-store") { JavaUsage.store(ChocoStore()) }
         test("java/z3/direct/satisfiability-store") { JavaUsage.store(SatisfiabilityStore.of(Z3Backend().createSolver())) }
     })

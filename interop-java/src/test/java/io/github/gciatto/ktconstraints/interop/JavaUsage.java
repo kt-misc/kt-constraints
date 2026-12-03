@@ -211,7 +211,11 @@ public final class JavaUsage {
             BoolExpr high = x.gt(8);
             CheckResult assumed = session.check(Arrays.asList(low, high));
             check(assumed.getStatus() == CheckStatus.UNSATISFIABLE, "assumption status " + assumed.getStatus());
-            check(assumed.getUnsatCore().contains(low), "core " + assumed.getUnsatCore());
+            if (backend.getDescriptor().getCapabilities().contains(io.github.gciatto.ktconstraints.solve.SolverCapability.UNSAT_CORES)) {
+                check(assumed.getUnsatCore().contains(low), "core " + assumed.getUnsatCore());
+            } else {
+                check(assumed.getUnsatCore() == null, "re-solving has no core");
+            }
             CheckResult async = session.checkAsync(Collections.singletonList(x.eq(7)), 60_000L)
                 .get(120, TimeUnit.SECONDS);
             check(Integer.valueOf(7).equals(async.getAssignment().intValueOf(x)), "async x " + async.getAssignment().valueOf(x));
@@ -224,6 +228,12 @@ public final class JavaUsage {
         IntVar x = scope.intVar("x", 0, 10);
         try (BlockingSolver solver = BlockingSolver.of(backend);
              BlockingSession session = solver.openSession(scope.buildModel())) {
+            SolveOptions options = new SolveOptions(60_000L, null);
+            check(session.check(Collections.emptyList(), options).getStatus() == CheckStatus.SATISFIABLE, "options check");
+            check(session.checkAsync(Collections.emptyList(), options).get().getStatus() == CheckStatus.SATISFIABLE, "options future");
+            SolveResult configured = session.optimize(new Objective.Maximize(x), Collections.emptyList(), options);
+            check(BigInteger.of(10).equals(configured.getObjectiveValue()), "options optimum");
+            check(BigInteger.of(10).equals(session.optimizeAsync(new Objective.Maximize(x), Collections.emptyList(), options).get().getObjectiveValue()), "options future optimum");
             SolveResult best = session.maximize(x);
             check(best.getStatus() == SolveStatus.OPTIMAL, "status " + best.getStatus());
             check(BigInteger.of(10).equals(best.getObjectiveValue()), "optimum " + best.getObjectiveValue());
@@ -242,20 +252,6 @@ public final class JavaUsage {
             session.add(z.le(x));
             session.add(w.eq(1));
             check(BigInteger.TWO.equals(session.minimize(x).getObjectiveValue()), "minimize over a session variable");
-        }
-    }
-
-    /** A solver without incremental sessions refuses to open one rather than emulating it. */
-    public static void sessionsUnsupported(SolverBackend backend) {
-        ConstraintScope scope = ConstraintScope.empty();
-        scope.intVar("x", 0, 1);
-        try (BlockingSolver solver = BlockingSolver.of(backend)) {
-            try {
-                solver.openSession(scope.buildModel()).close();
-            } catch (UnsupportedOperationException expected) {
-                return;
-            }
-            throw new AssertionError("session opened on " + solver.getDescriptor().getId());
         }
     }
 

@@ -12,6 +12,7 @@ import io.github.gciatto.ktconstraints.solve.spi.exception.BackendUnavailableExc
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -41,6 +42,11 @@ class MiniZincNativeSpec :
             test("native/requires-MINIZINC_EXECUTABLE").config(enabled = false) {}
         } else {
             include(solverContract { MiniZincBackend(MiniZincEngine.GECODE, executable).createSolver() })
+            include(
+                incrementalBackendContract(floatingPoint = false, globals = true, quadratic = false) {
+                    MiniZincBackend(MiniZincEngine.GECODE, executable)
+                },
+            )
             include(differentialContract("native/gecode") { MiniZincBackend(MiniZincEngine.GECODE, executable).createSolver() })
 
             val engines = getenv("MINIZINC_ENGINES")?.toKString()?.split(',').orEmpty()

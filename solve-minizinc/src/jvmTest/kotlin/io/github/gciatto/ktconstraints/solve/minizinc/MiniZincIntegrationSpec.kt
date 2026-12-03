@@ -20,6 +20,7 @@ import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.oracle.FiniteOracle
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.core.spec.style.FunSpec
@@ -40,6 +41,9 @@ class MiniZincIntegrationSpec :
             test("integration/requires-MINIZINC_EXECUTABLE").config(enabled = false) {}
         } else {
             include(solverContract { MiniZincGecodeBackend(executable).createSolver() })
+            include(
+                incrementalBackendContract(floatingPoint = false, globals = true, quadratic = false) { MiniZincGecodeBackend(executable) },
+            )
             include(
                 differentialContract("integration/gecode") {
                     MiniZincGecodeBackend(executable).createSolver()

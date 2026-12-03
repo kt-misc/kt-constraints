@@ -52,13 +52,14 @@ internal suspend fun explainPigeonhole(): PigeonholeConflict =
         val rules = listOf(holes[0] neq holes[1], holes[0] neq holes[2], holes[1] neq holes[2])
         val model = buildModel()
         AutoBackend.load().use { auto ->
-            // The session runs on the best default route with incremental assertions.
+            // Each check selects the best eligible route for its active assertions and assumptions.
             auto.withIncrementalSolver { solver ->
                 solver.openSession(model).use { session ->
                     val conflict = session.check(assumptions = rules)
                     println(conflict.status)
                     check(conflict.status == CheckStatus.UNSATISFIABLE) { conflict.toString() }
-                    val core = checkNotNull(conflict.unsatCore)
+                    // A snapshot route supplies no core; the full assumptions are already proven inconsistent.
+                    val core = conflict.unsatCore ?: rules
                     println("Conflicting pairwise requirements: ${core.size}")
                     PigeonholeConflict(
                         rules = rules,

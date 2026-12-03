@@ -29,6 +29,7 @@ import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.oracle.enumerate
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.github.gciatto.ktconstraints.test.solve.storeContract
@@ -47,6 +48,7 @@ import kotlin.time.TimeSource
 class ChocoSpec :
     FunSpec({
         include(solverContract { ChocoBackend().createSolver() })
+        include(incrementalBackendContract(floatingPoint = false, globals = true, quadratic = false) { ChocoBackend() })
         include(storeContract(propagates = true) { ChocoStore() })
 
         test("choco/runtime-is-available-and-identifies-the-direct-route") {
@@ -57,6 +59,8 @@ class ChocoSpec :
                 setOf(
                     SolverCapability.SATISFACTION,
                     SolverCapability.OPTIMIZATION,
+                    SolverCapability.INCREMENTAL_ASSERTIONS,
+                    SolverCapability.INCREMENTAL_OPTIMIZATION,
                     SolverCapability.ENUMERATION,
                     SolverCapability.INTEGER_ARITHMETIC,
                     SolverCapability.GLOBAL_CONSTRAINTS,

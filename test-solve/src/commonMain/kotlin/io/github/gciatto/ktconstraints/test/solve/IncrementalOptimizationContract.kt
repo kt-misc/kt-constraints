@@ -23,6 +23,7 @@ import org.gciatto.kt.math.BigInteger
  */
 fun incrementalOptimizationContract(
     realObjectives: Boolean = true,
+    logic: Boolean = true,
     create: () -> IncrementalConstraintSolver,
 ) = funSpec {
     fun coefficients(vararg values: Long) = values.map { BigInteger.of(it) }
@@ -80,7 +81,7 @@ fun incrementalOptimizationContract(
         }
     }
 
-    test("incremental-optimization/logic-and-optimization-interleave-with-checks") {
+    test("incremental-optimization/logic-and-optimization-interleave-with-checks").config(enabled = logic) {
         ConstraintScope.empty {
             val x = intVar("x", 0..9)
             add(BoolOr(x le 2, x ge 7))
