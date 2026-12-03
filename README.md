@@ -114,14 +114,14 @@ Linear and mixed-integer programs with real objectives (scale 16 of the linear f
 | Knapsack, rational profits | 15 | timeout | 7 | 18 | 53 | 12 | 34 | 16 |
 | Facility location, 666 columns | 223 | timeout | 33 | 58 | 340 | 68 | 283 | 49 |
 
-Convex quadratic programs, recorded on 2026-12-02 (5 seeds × 3 runs, 30 s timeout; JVM scale 16, Node scale 12):
+Convex quadratic programs, recorded on 2026-12-03 (5 seeds × 3 runs, 30 s timeout; JVM scale 16, Node and Native scale 12):
 
-| Family | JVM Kotlin | JVM ojAlgo | Node Kotlin | Node HiGHS Wasm |
-|---|---:|---:|---:|---:|
-| Planted QP | 1317 | 375 | 1096 | 302 |
-| Least squares | 7035 | 3354 | 5920 | 2680 |
-| Portfolio | 765 | 429 | 503 | 261 |
-| Integer lots (MIQP) | 9375 | 30000* | 4711 | — |
+| Family | JVM Kotlin | JVM ojAlgo | JVM HiGHS | Node Kotlin | Node HiGHS Wasm | Native Kotlin | Native HiGHS |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Planted QP | 1147 | 193 | 199 | 923 | 212 | 601 | 106 |
+| Least squares | 5446 | 1658 | 1673 | 4543 | 1415 | 3220 | 985 |
+| Portfolio | 547 | 217 | 229 | 291 | 191 | 234 | 104 |
+| Integer lots (MIQP) | 9371 | 30000* | — | 5092 | — | 3436 | — |
 
 `*`: 3 of 5 seeds timed out; HiGHS takes continuous QPs only.
 

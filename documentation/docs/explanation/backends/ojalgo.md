@@ -30,7 +30,7 @@ Results go through the same floating-point stream as HiGHS, including its handli
 statuses: see [HiGHS](highs.md).
 
 The JVM default bundle registers ojAlgo after Kotlin and before Z3. In the
-[repeated route benchmarks](../../reference/benchmarks.md#repeated-route-selection-2026-12-02) it is the fastest
+[repeated route benchmarks](../../reference/benchmarks.md#repeated-route-selection-2026-12-03) it is the fastest
 JVM route for `QUADRATIC_PROGRAM` and `LINEAR_PROGRAM`, so the default loader prefers it there once a numeric
 tolerance makes it eligible; Kotlin stays first for MIQP, where ojAlgo timed out on the larger coupled lots.
 See [solvers and routes](../../reference/solvers-and-routes.md) and [automatic selection](selection.md).

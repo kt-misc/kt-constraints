@@ -77,7 +77,7 @@ On the JVM, `highs/direct` falls back to the HiGHS **1.12.0** that the pinned OR
 then opens its own library with local symbol scope; both versions then coexist in one process.
 
 Automatic defaults register `highs/direct` after `highs/or-tools` on JVM, and the Wasm and Native routes after
-Kotlin and before Z3 on their platforms. The JVM benchmark orders await a separate benchmark run. JS loading omits a module that
+Kotlin and before Z3 on their platforms. Benchmark orders then rank them per class: Native HiGHS leads Native LP and continuous QP, and `highs/direct` follows ojAlgo for JVM continuous QP. JS loading omits a module that
 fails initialization. Runtime availability and model support still apply separately. See [selection](selection.md),
 [configuration](../../reference/configuration.md), [platform coverage](../../reference/platform-availability.md)
 and [recorded benchmarks](../../reference/benchmarks.md).

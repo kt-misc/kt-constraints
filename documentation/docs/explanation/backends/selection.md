@@ -8,7 +8,7 @@ This walkthrough follows `SolverRegistry.rank`, `ModelFeatures`, `Heuristics`, `
 
 `AutoBackend.load()` loads an explicit platform bundle, then builds an immutable registry. It does not scan the classpath for backends.
 
-Registration order breaks ties and covers unmeasured classes. The default loader first applies a per-class order from the [repeated route benchmarks](../../reference/benchmarks.md#repeated-route-selection-2026-12-02).
+Registration order breaks ties and covers unmeasured classes. The default loader first applies a per-class order from the [repeated route benchmarks](../../reference/benchmarks.md#repeated-route-selection-2026-12-03).
 
 | Platform | Registration order | Optional additions |
 |---|---|---|
@@ -165,12 +165,12 @@ an eligible route at position `i` in a class list of length `n` as `-i/n`; an un
 Unmeasured classes and platforms receive no opinion, preserving registration order. Unlisted routes remain
 available after listed ones. Browser selection retains registration order because this run measured Node only.
 
-The [2026-12-02 measurements](../../reference/benchmarks.md#repeated-route-selection-2026-12-02) record the exact
+The [2026-12-03 measurements](../../reference/benchmarks.md#repeated-route-selection-2026-12-03) record the exact
 aggregation, solved counts and class orders. Routes that solved every measured eligible instance precede those
 that failed or timed out. Within those groups, median times determine preference; differences within 10% keep
 the preceding global registration order. A class preference describes the measured families, not every possible
 model in that class. In particular, bit-vector coverage is small and pure Boolean and nonlinear integer classes
-remain unmeasured. MiniZinc and Native HiGHS were unavailable in this run and receive no new measured preference.
+remain unmeasured. MiniZinc was unavailable in this run and receives no new measured preference.
 
 Floating-point routes are rejected without `SolveOptions.numericTolerance` on real models. The exact Kotlin
 route remains eligible for LP, MILP, convex QP and convex MIQP without that option, regardless of its table position.

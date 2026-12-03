@@ -98,19 +98,19 @@ MiniZinc's configurations are selected explicitly; there is no substitution of t
 | `CBC` | `org.minizinc.mip.coin-bc` |
 
 Default registration order breaks ties and covers unmeasured classes. JVM: CP-SAT, Choco, `kotlin/direct`,
-ojAlgo, Z3, SCIP and HiGHS (60,000 ms backend limit), then the five MiniZinc routes when `MINIZINC_EXECUTABLE` is
+ojAlgo, Z3, SCIP and HiGHS through OR-Tools (60,000 ms backend limit), `highs/direct`, then the five MiniZinc routes when `MINIZINC_EXECUTABLE` is
 set. JS: `kotlin/direct`, HiGHS Wasm, Node Gecode when that variable is set, then Z3 Wasm; a module that cannot start
 is left out instead of failing the load. Native: `kotlin/direct`, HiGHS Native, Z3 Native, then the five MiniZinc
 routes when `MINIZINC_EXECUTABLE` is set. `AutoBackend.load()` filters capabilities, availability and whole-model
 support, then applies the measured per-class preference described below.
 
-The [repeated measurements of 2026-12-02](benchmarks.md#repeated-route-selection-2026-12-02) supersede the earlier
+The [repeated measurements of 2026-12-03](benchmarks.md#repeated-route-selection-2026-12-03) supersede the earlier
 quadratic ordering decision. The loader uses a recorded order for each measured `ProblemClass`, and registration
 order for ties and unmeasured classes. Unlisted routes follow the measured ones and can still answer during
 fallback. `RankingPolicy.REGISTRATION_ORDER` remains available explicitly. Browser selection retains registration
 order because the JavaScript measurements used Node. Floating-point real routes require
-`SolveOptions.numericTolerance`; exact real models still reach Kotlin without it. Native HiGHS and MiniZinc were
-unavailable in this run, so no new preference is claimed for them.
+`SolveOptions.numericTolerance`; exact real models still reach Kotlin without it. MiniZinc was
+unavailable in this run, so no new preference is claimed for it.
 
 All Z3 routes translate real products for satisfaction and direct optimization calls. The pinned JVM and Native
 Z3 4.14 optimizer returns `UNKNOWN` even on simple convex squares, while Wasm 5.3.3 solves some quadratic
