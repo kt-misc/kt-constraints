@@ -11,15 +11,24 @@ import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointOutcom
 import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointRun
 import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointStatus
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * One run of the highs Wasm module. The solve is synchronous on the JavaScript thread, so nothing can interrupt it:
- * it ends at the time limit, and [interrupt] only prevents a run that has not started yet.
+ * One HiGHS Wasm run. Node owns a terminable worker; browsers run synchronously with the engine time limit.
  */
 internal class JsHighsRun(
     private val highs: dynamic,
 ) : FloatingPointRun {
     private var interrupted = false
+    private val worker =
+        if (js(
+                "typeof process !== 'undefined' && process.versions && !!process.versions.node",
+            ) as Boolean
+        ) {
+            NodeHighsWorker()
+        } else {
+            null
+        }
 
     override suspend fun run(
         program: QuadraticProgram,
@@ -30,18 +39,55 @@ internal class JsHighsRun(
         val hessian = program.objective?.hessian.orEmpty()
         val input = data(linear)
         if (hessian.isNotEmpty()) input.hessian = hessian(program.columns.size, hessian)
+        val options: dynamic = js("({output_flag: false, mip_rel_gap: 0, mip_abs_gap: 0})")
+        timeoutMillis?.let { options.time_limit = it / MILLIS_PER_SECOND }
+        return if (worker == null) runInline(program, input, options) else runWorker(worker, program, input, options, timeoutMillis)
+    }
+
+    private suspend fun runWorker(
+        owned: NodeHighsWorker,
+        program: QuadraticProgram,
+        input: dynamic,
+        options: dynamic,
+        timeoutMillis: Long?,
+    ): FloatingPointOutcome {
+        val result =
+            if (timeoutMillis == null) {
+                owned.solve(input, options)
+            } else {
+                withTimeoutOrNull(timeoutMillis) { owned.solve(input, options) }
+            }
+        if (result == null) {
+            return FloatingPointOutcome(if (interrupted) FloatingPointStatus.INTERRUPTED else FloatingPointStatus.TIME_LIMIT, null)
+        }
+        val status = (result.status as Number).toInt()
+        val values = result.values
+        return FloatingPointOutcome(
+            HighsStatus.of(status),
+            if (values == null) null else List(program.columns.size) { (values[it] as Number).toDouble() },
+            "HiGHS model status $status",
+        )
+    }
+
+    private fun runInline(
+        program: QuadraticProgram,
+        input: dynamic,
+        options: dynamic,
+    ): FloatingPointOutcome {
         val model: dynamic = highs.createModel(input)
         try {
-            val options: dynamic = js("({output_flag: false, mip_rel_gap: 0, mip_abs_gap: 0})")
-            timeoutMillis?.let { options.time_limit = it / MILLIS_PER_SECOND }
             model.options.set(options)
             model.run()
             val status = (model.getModelStatus() as Number).toInt()
             val primal = (model.info.get("primal_solution_status") as Number).toInt()
             val values =
                 if (primal == SOLUTION_FEASIBLE || status == HighsStatus.MODEL_EMPTY) {
-                    val found: dynamic = model.getSolution().colValue
-                    List(program.columns.size) { (found[it] as Number).toDouble() }
+                    if (program.columns.isEmpty()) {
+                        emptyList()
+                    } else {
+                        val found: dynamic = model.getSolution().colValue
+                        List(program.columns.size) { (found[it] as Number).toDouble() }
+                    }
                 } else {
                     null
                 }
@@ -53,6 +99,7 @@ internal class JsHighsRun(
 
     override fun interrupt() {
         interrupted = true
+        worker?.interrupt()
     }
 
     /** The program as highs' structured input, row-wise; strict rows never reach floating-point routes. */

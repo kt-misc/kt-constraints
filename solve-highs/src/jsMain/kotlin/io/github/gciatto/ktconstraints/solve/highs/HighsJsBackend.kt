@@ -17,8 +17,8 @@ import kotlin.js.Promise
 
 /**
  * HiGHS through the highs Wasm module, in Node and browsers. It solves linear and mixed-integer linear programs in
- * floating point: models with reals need `SolveOptions.numericTolerance`. Solves run on the JavaScript thread and
- * stop only at their time limit.
+ * floating point: models with reals need `SolveOptions.numericTolerance`. Node solves run in a worker terminated on
+ * cancellation. Browser solves run synchronously and stop only at the engine time limit; browser cancellation cannot interrupt a running call.
  */
 class HighsJsBackend private constructor(
     private val highs: dynamic,
