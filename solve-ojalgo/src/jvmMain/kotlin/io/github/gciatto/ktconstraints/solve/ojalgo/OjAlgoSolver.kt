@@ -9,6 +9,7 @@ import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
 import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointStream
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedConstraintSolver
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedSolutionStream
+import kotlin.time.TimeSource
 
 /** Solves linear and convex quadratic programs with ojAlgo, one fresh [OjAlgoRun] per solve. */
 internal class OjAlgoSolver(
@@ -20,7 +21,15 @@ internal class OjAlgoSolver(
         options: SolveOptions,
         onClosed: () -> Unit,
     ): ManagedSolutionStream {
-        val program = FloatingPointPrograms.lowerQuadratic(model, options, mixedInteger = true)
-        return FloatingPointStream(model, program, options, descriptor, runs(), onClosed)
+        val started = TimeSource.Monotonic.markNow()
+        return FloatingPointStream(
+            model,
+            { FloatingPointPrograms.lowerQuadratic(model, options, mixedInteger = true) },
+            options,
+            descriptor,
+            runs(),
+            started = started,
+            onClosed = onClosed,
+        )
     }
 }

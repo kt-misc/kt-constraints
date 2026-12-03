@@ -35,6 +35,9 @@ enum class Convexity {
             upper: Map<Pair<Int, Int>, Rational>,
             size: Int,
         ): Convexity {
+            if (upper.all { (pair, value) -> pair.first == pair.second || value == Rational.ZERO }) {
+                return shape(upper.values.count { it > Rational.ZERO }, upper.values.count { it < Rational.ZERO }, size)
+            }
             val indices = upper.keys.flatMap { listOf(it.first, it.second) }.distinct()
             val position = indices.withIndex().associate { (k, i) -> i to k }
             val matrix = Array(indices.size) { Array(indices.size) { Rational.ZERO } }

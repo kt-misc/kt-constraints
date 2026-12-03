@@ -13,17 +13,21 @@ import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedSolutionStream
 import io.github.gciatto.ktconstraints.solve.stream.SolutionEvent
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** One floating-point run, emitting at most one exactly checked incumbent and then its completion. */
 @io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi
 class FloatingPointStream(
     private val model: ConstraintModel,
-    private val program: QuadraticProgram,
+    translate: () -> QuadraticProgram,
     private val options: SolveOptions,
     descriptor: SolverDescriptor,
     private val run: FloatingPointRun,
+    private val started: TimeMark = TimeSource.Monotonic.markNow(),
     onClosed: () -> Unit,
 ) : ManagedSolutionStream(descriptor, onClosed) {
+    private val program = translate()
     private var completion: SolveCompleted? = null
     private var incumbent: SolutionFound? = null
     private val messages = mutableListOf<String>()
@@ -34,8 +38,9 @@ class FloatingPointStream(
             val limited = incumbent != null && options.solutionLimit?.let { it <= 1 } == true
             return if (limited) finish(SolveStatus.FEASIBLE, incumbent, TerminationReason.RESOURCE_LIMIT) else pending
         }
-        if (options.timeoutMillis == 0L) return finish(SolveStatus.UNKNOWN, null, TerminationReason.TIMEOUT)
-        val outcome = run.run(program, options.timeoutMillis)
+        val remaining = remainingMillis()
+        if (remaining == 0L) return finish(SolveStatus.UNKNOWN, null, TerminationReason.TIMEOUT)
+        val outcome = run.run(program, remaining)
         if (outcome.detail.isNotEmpty()) messages += outcome.detail
         return when (outcome.status) {
             FloatingPointStatus.OPTIMAL -> incumbent(outcome, SolveStatus.OPTIMAL, TerminationReason.COMPLETED)
@@ -47,6 +52,8 @@ class FloatingPointStream(
             FloatingPointStatus.OTHER -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.SOLVER_FAILURE)
         }
     }
+
+    private fun remainingMillis(): Long? = options.timeoutMillis?.let { (it - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0) }
 
     override fun release() = run.interrupt()
 

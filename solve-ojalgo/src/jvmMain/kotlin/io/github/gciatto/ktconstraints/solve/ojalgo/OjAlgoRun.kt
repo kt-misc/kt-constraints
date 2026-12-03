@@ -16,6 +16,7 @@ import org.ojalgo.optimisation.Optimisation
 import org.ojalgo.optimisation.integer.IntegerStrategy
 import org.ojalgo.type.context.NumberContext
 import java.util.concurrent.CompletableFuture
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /** One worker-owned model; interruption also cancels ojAlgo's branch-and-bound worker futures. */
@@ -29,10 +30,13 @@ internal class OjAlgoRun : FloatingPointRun {
         timeoutMillis: Long?,
     ): FloatingPointOutcome =
         synchronized(lock) {
+            val started = TimeSource.Monotonic.markNow()
             if (interrupted) {
                 CompletableFuture.completedFuture(FloatingPointOutcome(FloatingPointStatus.INTERRUPTED, null, "Cancelled before execution"))
             } else {
-                CompletableFuture.supplyAsync({ solve(program.linear, program.objective?.hessian.orEmpty(), timeoutMillis) }) { task ->
+                CompletableFuture.supplyAsync(
+                    { solve(program.linear, program.objective?.hessian.orEmpty(), timeoutMillis, started) },
+                ) { task ->
                     worker =
                         Thread(task, "kt-constraints-ojalgo").apply {
                             isDaemon = true
@@ -53,34 +57,42 @@ internal class OjAlgoRun : FloatingPointRun {
         program: LinearProgram,
         hessian: Map<Pair<Int, Int>, Rational>,
         timeoutMillis: Long?,
+        started: TimeMark,
     ): FloatingPointOutcome {
-        val started = TimeSource.Monotonic.markNow()
         val native = ExpressionsBasedModel()
         try {
-            native.options.time_abort = timeoutMillis ?: Long.MAX_VALUE
-            native.options.time_suffice = timeoutMillis ?: Long.MAX_VALUE
             native.options.integer(IntegerStrategy.newConfigurable().withGapTolerance(NumberContext.of(PRECISION, PRECISION)))
             populate(native, program, hessian)
+            val remaining = timeoutMillis?.let { (it - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0) }
+            if (remaining == 0L) return FloatingPointOutcome(FloatingPointStatus.TIME_LIMIT, null)
+            native.options.time_abort = remaining ?: Long.MAX_VALUE
+            native.options.time_suffice = remaining ?: Long.MAX_VALUE
             val result = if (program.objective?.maximize == true) native.maximise() else native.minimise()
-            val status =
-                when (result.state) {
-                    Optimisation.State.OPTIMAL, Optimisation.State.DISTINCT -> FloatingPointStatus.OPTIMAL
-                    Optimisation.State.INFEASIBLE -> FloatingPointStatus.INFEASIBLE
-                    Optimisation.State.UNBOUNDED -> FloatingPointStatus.UNBOUNDED
-                    else ->
-                        when {
-                            Thread.currentThread().isInterrupted -> FloatingPointStatus.INTERRUPTED
-                            timeoutMillis != null && started.elapsedNow().inWholeMilliseconds >= timeoutMillis ->
-                                FloatingPointStatus.TIME_LIMIT
-                            else -> FloatingPointStatus.OTHER
-                        }
-                }
+            val status = status(result.state, timeoutMillis, started)
             val values = if (result.state.isFeasible) List(program.columns.size) { result.doubleValue(it) } else null
             return FloatingPointOutcome(status, values, "ojAlgo state ${result.state}")
         } finally {
             native.dispose()
         }
     }
+
+    private fun status(
+        state: Optimisation.State,
+        timeoutMillis: Long?,
+        started: TimeMark,
+    ): FloatingPointStatus =
+        when (state) {
+            Optimisation.State.OPTIMAL, Optimisation.State.DISTINCT -> FloatingPointStatus.OPTIMAL
+            Optimisation.State.INFEASIBLE -> FloatingPointStatus.INFEASIBLE
+            Optimisation.State.UNBOUNDED -> FloatingPointStatus.UNBOUNDED
+            else ->
+                when {
+                    Thread.currentThread().isInterrupted -> FloatingPointStatus.INTERRUPTED
+                    timeoutMillis != null && started.elapsedNow().inWholeMilliseconds >= timeoutMillis ->
+                        FloatingPointStatus.TIME_LIMIT
+                    else -> FloatingPointStatus.OTHER
+                }
+        }
 
     private fun populate(
         native: ExpressionsBasedModel,

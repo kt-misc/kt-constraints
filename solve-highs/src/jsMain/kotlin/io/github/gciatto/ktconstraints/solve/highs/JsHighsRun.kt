@@ -12,6 +12,7 @@ import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointRun
 import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointStatus
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeSource
 
 /**
  * One HiGHS Wasm run. Node owns a terminable worker; browsers run synchronously with the engine time limit.
@@ -34,14 +35,20 @@ internal class JsHighsRun(
         program: QuadraticProgram,
         timeoutMillis: Long?,
     ): FloatingPointOutcome {
+        val started = TimeSource.Monotonic.markNow()
         if (interrupted) return FloatingPointOutcome(FloatingPointStatus.INTERRUPTED, null)
         val linear = program.linear
         val hessian = program.objective?.hessian.orEmpty()
         val input = data(linear)
         if (hessian.isNotEmpty()) input.hessian = hessian(program.columns.size, hessian)
         val options: dynamic = js("({output_flag: false, mip_rel_gap: 0, mip_abs_gap: 0})")
-        timeoutMillis?.let { options.time_limit = it / MILLIS_PER_SECOND }
-        return if (worker == null) runInline(program, input, options) else runWorker(worker, program, input, options, timeoutMillis)
+        val remaining = timeoutMillis?.let { (it - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0) }
+        remaining?.let { options.time_limit = it / MILLIS_PER_SECOND }
+        return when {
+            remaining == 0L -> FloatingPointOutcome(FloatingPointStatus.TIME_LIMIT, null)
+            worker == null -> runInline(program, input, options)
+            else -> runWorker(worker, program, input, options, remaining)
+        }
     }
 
     private suspend fun runWorker(
