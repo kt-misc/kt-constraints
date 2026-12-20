@@ -1,3 +1,9 @@
+## [4.1.2](https://github.com/kt-misc/kt-constraints/compare/4.1.1...4.1.2) (2026-12-20)
+
+### Bug Fixes
+
+* **solve-z3:** share one z3-solver module per process on Kotlin/JS ([8e63f53](https://github.com/kt-misc/kt-constraints/commit/8e63f531df0a12b2c13d10b517586c13d3bffff8))
+
 ## [4.1.1](https://github.com/kt-misc/kt-constraints/compare/4.1.0...4.1.1) (2026-12-20)
 
 ## [4.1.0](https://github.com/gciatto/kt-constraints/compare/4.0.0...4.1.0) (2026-11-28)
