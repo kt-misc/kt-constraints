@@ -27,7 +27,8 @@ components:
         strategy: toolchains
         taskMap:
           'temurin:17': [jvmTestJdk17]
-          'temurin:21': [jvmTest, test]
+          # Qualified: in multiplatform modules, test is a lifecycle task that runs every target's tests.
+          'temurin:21': [jvmTest, ':interop-java:test', ':solve-choco:test', ':solve-cpsat:test']
           'temurin:25': [jvmTestJdk25]
       js:
         os: [ubuntu-latest]
