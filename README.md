@@ -3,7 +3,7 @@
 **One typed constraint model for Kotlin, Java, TypeScript and C, solved by Z3, CP-SAT, Choco, SCIP, HiGHS,
 MiniZinc or a pure-Kotlin engine on the JVM, Node, the browser and native targets, with exact model arithmetic.**
 
-[![CI](https://github.com/kt-misc/kt-constraints/actions/workflows/dispatcher.yml/badge.svg)](https://github.com/kt-misc/kt-constraints/actions/workflows/dispatcher.yml)
+[![CI](https://github.com/kt-misc/kt-constraints/actions/workflows/ci.yml/badge.svg)](https://github.com/kt-misc/kt-constraints/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-7F52FF.svg)
 [![Release](https://img.shields.io/github/v/release/kt-misc/kt-constraints)](https://github.com/kt-misc/kt-constraints/releases)

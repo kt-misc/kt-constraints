@@ -1,10 +1,8 @@
 # Install Kt-Constraints
 
 Choose a version from the [GitHub releases](https://github.com/kt-misc/kt-constraints/releases).
-Replace `<version>` below with that version. The release configuration publishes Maven and npm
-packages to GitHub Packages, and C archives to GitHub releases. Maven Central and npmjs
-publication is opt-in through `ENABLE_MAVEN_CENTRAL` and `ENABLE_NPMJS`; the default
-release destinations are GitHub Packages and GitHub release assets.
+Replace `<version>` below with that version. Each release publishes Maven and npm
+packages to GitHub Packages, and C archives to its GitHub release.
 
 ## 1. Configure package access
 
