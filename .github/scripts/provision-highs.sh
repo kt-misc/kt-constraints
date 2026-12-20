@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# TARGET defaults to the runner's native target; Windows has no pinned build, so its tests skip the real engine.
+case "${TARGET:-$RUNNER_OS}" in
+  Windows | mingwX64) echo "No pinned HiGHS build for Windows: skipping"; exit 0 ;;
+  Linux) TARGET=linuxX64 ;;
+  macOS) TARGET=macosArm64 ;;
+esac
 case "${TARGET}" in
   linuxX64)
     highs=x86_64-linux-gnu-cxx11; highs_sha=16a80d17da67c885718898d07b44157877aa738d10c09a59c89228c12fe65beb

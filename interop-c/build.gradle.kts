@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.konan.target.HostManager
 
-// C facade: a shared library and header per desktop Native target, attached to GitHub releases (see release.config.js).
+// C facade: a shared library and header per desktop Native target, attached to GitHub releases (see gha.config.yaml).
 // It is not a Maven publication: Kotlin/Native users depend on the klibs of the other modules instead.
 kotlin {
     sourceSets {
