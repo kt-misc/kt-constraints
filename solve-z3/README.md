@@ -55,7 +55,7 @@ Z3.load().use { z3 -> z3.withSolver { solver -> solver.solve(model) } }
 ```
 
 ```kotlin
-// Kotlin/JS: owns the module's worker threads; close it to terminate them.
+// Kotlin/JS: every backend shares one z3-solver module per process; close it to close its solvers.
 Z3JsBackend.load().use { backend -> backend.createSolver().use { solver -> solver.solve(model) } }
 ```
 

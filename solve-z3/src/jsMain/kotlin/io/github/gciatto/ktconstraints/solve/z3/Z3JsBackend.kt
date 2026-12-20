@@ -19,8 +19,8 @@ import kotlinx.coroutines.await
 import kotlin.js.Promise
 
 /**
- * Z3 through the official z3-solver Wasm module, which this backend owns: closing it closes its solvers and
- * terminates the module's worker threads. Node is supported; browsers additionally need cross-origin isolation.
+ * Z3 through the official z3-solver Wasm module, which every backend of the process shares: closing one closes the
+ * solvers it created. Node is supported; browsers additionally need cross-origin isolation.
  */
 class Z3JsBackend private constructor(
     internal val api: dynamic,
@@ -43,25 +43,11 @@ class Z3JsBackend private constructor(
         return Z3Solver(descriptor) { JsZ3Owner(api) }.also { solvers += it }
     }
 
-    /** Closes every created solver, then terminates the module's worker threads; idempotent. */
+    /** Closes every created solver; the shared module stays loaded. Idempotent. */
     override fun close() {
         if (closed) return
         closed = true
-        try {
-            solvers.forEach { it.close() }
-        } finally {
-            terminateThreads(api.em)
-        }
-    }
-
-    // Only the Node build exports killThreads; in browsers, terminate the workers the same way it does.
-    private fun terminateThreads(em: dynamic) {
-        if (jsTypeOf(z3SolverModule.killThreads) == "function") {
-            z3SolverModule.killThreads(em)
-        } else {
-            em.PThread.terminateAllThreads()
-            if (jsTypeOf(em.async_cancel) == "function") em.async_cancel(Error("Z3 threads were terminated"))
-        }
+        solvers.forEach { it.close() }
     }
 
     /** Asynchronous loading and route identity. */
@@ -87,17 +73,25 @@ class Z3JsBackend private constructor(
                 ),
             )
 
-        /** Initializes a fresh z3-solver module and proves it with a real check before returning. */
+        // One module per process: a z3-solver module never releases its Wasm memory, even once its threads are
+        // killed, so a fresh module per load ran out of memory on Windows after a few loads.
+        private var module: Promise<dynamic>? = null
+
+        /** Starts the process's z3-solver module on first use and proves it with a real check before returning. */
         override suspend fun load(): Z3JsBackend {
+            val pending: Promise<dynamic> =
+                module ?: runCatching { z3SolverModule.init().unsafeCast<Promise<dynamic>>() }
+                    .getOrElse { Promise.reject(it) }
+                    .also { module = it }
             val api: dynamic =
-                runCatching { z3SolverModule.init().unsafeCast<Promise<dynamic>>().await() }
-                    .getOrElse { throw BackendUnavailableException("z3-solver cannot start: ${it.message}", it) }
-            val backend = Z3JsBackend(api)
+                runCatching { pending.await() }.getOrElse {
+                    if (module === pending) module = null
+                    throw BackendUnavailableException("z3-solver cannot start: ${it.message}", it)
+                }
             runCatching { probe(api) }.onFailure {
-                backend.close()
                 throw BackendUnavailableException("z3-solver failed its startup check: ${it.message}", it)
             }
-            return backend
+            return Z3JsBackend(api)
         }
 
         private suspend fun probe(api: dynamic) {
