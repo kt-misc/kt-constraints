@@ -19,7 +19,7 @@ Both are JVM automatic defaults; the bundled HiGHS instance has a 60,000 ms back
 
 These are JVM routes using OR-Tools' bundled native libraries. Availability loads the libraries, checks that the requested engine exists in the build, and solves a startup probe. See [platform availability](../../reference/platform-availability.md) for tested systems.
 
-SCIP supports interruption. OR-Tools cannot interrupt this HiGHS integration: closing returns promptly, but an abandoned engine call may continue until its backend limit. This matters when choosing time limits and racing several routes. See the [backend implementation](https://github.com/gciatto/kt-constraints/blob/develop/solve-mip/src/jvmMain/kotlin/io/github/gciatto/ktconstraints/solve/mip/OrToolsMipBackend.kt).
+SCIP supports interruption. OR-Tools cannot interrupt this HiGHS integration: closing returns promptly, but an abandoned engine call may continue until its backend limit. This matters when choosing time limits and racing several routes. See the [backend implementation](https://github.com/kt-misc/kt-constraints/blob/develop/solve-mip/src/jvmMain/kotlin/io/github/gciatto/ktconstraints/solve/mip/OrToolsMipBackend.kt).
 
 ## Capabilities
 
@@ -31,7 +31,7 @@ Returned integer assignments are validated against the source model. Optimality 
 
 The lowering accepts Boolean logic and bounded affine integer arithmetic. **Affine** means a constant plus a weighted sum of variables; products must reduce to multiplication by a constant. Globals and reified relations can become auxiliary variables and big-M rows. A **big-M row** uses a sufficiently large bound to enable or disable a linear restriction according to a Boolean decision. These transformations can be much larger than the source constraint.
 
-For integer-only models, the checked margin is 10^6 for literals, coefficients, bounds and derived rows. Real models use the shared `LinearProgram` lowering instead: a conjunction of affine relations, without logic, globals, sparse integer domains or strict real inequalities. They require `numericTolerance`. Bit-vectors, genuinely nonlinear variable products and unsupported nodes are rejected. Integer source representation remains exact; acceptance by the adapter does not make the underlying numerical proof rationally certified. See [numeric subsets](../../reference/solvers-and-routes.md#checked-numeric-subsets) and the [shared lowering](https://github.com/gciatto/kt-constraints/blob/develop/solve-mip/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/mip/program/MipBuilder.kt).
+For integer-only models, the checked margin is 10^6 for literals, coefficients, bounds and derived rows. Real models use the shared `LinearProgram` lowering instead: a conjunction of affine relations, without logic, globals, sparse integer domains or strict real inequalities. They require `numericTolerance`. Bit-vectors, genuinely nonlinear variable products and unsupported nodes are rejected. Integer source representation remains exact; acceptance by the adapter does not make the underlying numerical proof rationally certified. See [numeric subsets](../../reference/solvers-and-routes.md#checked-numeric-subsets) and the [shared lowering](https://github.com/kt-misc/kt-constraints/blob/develop/solve-mip/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/mip/program/MipBuilder.kt).
 
 ## Options type
 

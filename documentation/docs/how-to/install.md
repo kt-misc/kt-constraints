@@ -1,6 +1,6 @@
 # Install Kt-Constraints
 
-Choose a version from the [GitHub releases](https://github.com/gciatto/kt-constraints/releases).
+Choose a version from the [GitHub releases](https://github.com/kt-misc/kt-constraints/releases).
 Replace `<version>` below with that version. The release configuration publishes Maven and npm
 packages to GitHub Packages, and C archives to GitHub releases. Maven Central and npmjs
 publication is opt-in through `ENABLE_MAVEN_CENTRAL` and `ENABLE_NPMJS`; the default
@@ -17,7 +17,7 @@ keep tokens out of project files.
 ### Gradle: Kotlin or Java
 
 Add `mavenCentral()` for transitive dependencies and the Maven repository
-`https://maven.pkg.github.com/gciatto/kt-constraints`. Set that repository's credentials
+`https://maven.pkg.github.com/kt-misc/kt-constraints`. Set that repository's credentials
 from `GITHUB_ACTOR` (your GitHub username) and `GITHUB_TOKEN`, or user-level Gradle properties.
 
 For Kotlin, add these dependencies to the source set that uses the API:
@@ -51,18 +51,18 @@ Use Node 22 or later. Put the following two lines in your project's `.npmrc`; th
 reference is expanded from the environment:
 
 ```ini
-@gciatto:registry=https://npm.pkg.github.com
+@kt-misc:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
 
 Then run:
 
 ```sh
-npm install @gciatto/kt-constraints-interop-js
+npm install @kt-misc/kt-constraints-interop-js
 ```
 
 The package is an ES module with TypeScript declarations. Import from
-`@gciatto/kt-constraints-interop-js`. Executable examples quoted on this site use
+`@kt-misc/kt-constraints-interop-js`. Executable examples quoted on this site use
 `kt-constraints-interop-js`, the local package name used by the repository's boundary tests.
 
 ### C: shared library archive

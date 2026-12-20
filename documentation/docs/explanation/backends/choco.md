@@ -27,7 +27,7 @@ The batch solver does not expose incremental assertion sessions, assumptions or 
 
 The Boolean/integer subset includes finite domains, arithmetic products and weighted sums, min/max, element, tables, cardinalities and built-in structural globals. Choco can reify all-different and table constraints natively: **reification** makes a constraint's truth value usable inside a Boolean formula. Structural globals nested inside formulas can still use exact decompositions.
 
-The [support implementation](https://github.com/gciatto/kt-constraints/blob/develop/solve-choco/src/main/kotlin/io/github/gciatto/ktconstraints/solve/choco/translation/ChocoSupport.kt) uses a conservative magnitude margin of 10^7 for the backend and store. Checks include intermediates and accumulated magnitudes to keep translated relations within Choco's integer bounds. Reals, bit-vectors, unsupported expression classes and out-of-range expressions are rejected. A large domain cannot be made acceptable merely by giving it a small display name or output projection.
+The [support implementation](https://github.com/kt-misc/kt-constraints/blob/develop/solve-choco/src/main/kotlin/io/github/gciatto/ktconstraints/solve/choco/translation/ChocoSupport.kt) uses a conservative magnitude margin of 10^7 for the backend and store. Checks include intermediates and accumulated magnitudes to keep translated relations within Choco's integer bounds. Reals, bit-vectors, unsupported expression classes and out-of-range expressions are rejected. A large domain cannot be made acceptable merely by giving it a small display name or output projection.
 
 ## Options type
 

@@ -1,6 +1,6 @@
 site_name: Kt-Constraints
-site_url: https://gciatto.github.io/kt-constraints/
-repo_url: https://github.com/gciatto/kt-constraints
+site_url: https://kt-misc.github.io/kt-constraints/
+repo_url: https://github.com/kt-misc/kt-constraints
 edit_uri: edit/develop/documentation/docs/
 site_description: Constraint programming, SMT and optimization for Kotlin Multiplatform, Java, TypeScript and C
 nav:

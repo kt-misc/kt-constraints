@@ -1,6 +1,6 @@
 # TypeScript API
 
-`:interop-js` exports an ES module and generated `kt-constraints-interop-js.d.mts` declarations. The released GitHub Packages name is `@gciatto/kt-constraints-interop-js`; repository consumer tests import the local package as `kt-constraints-interop-js`. The facade uses JavaScript `bigint`, promises and async iteration.
+`:interop-js` exports an ES module and generated `kt-constraints-interop-js.d.mts` declarations. The released GitHub Packages name is `@kt-misc/kt-constraints-interop-js`; repository consumer tests import the local package as `kt-constraints-interop-js`. The facade uses JavaScript `bigint`, promises and async iteration.
 
 ## Models and expressions
 

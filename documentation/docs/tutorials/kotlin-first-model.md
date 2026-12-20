@@ -10,7 +10,7 @@ makes the puzzle impossible.
 ## 1. Prepare a Kotlin project
 
 Start with a Kotlin/JVM Gradle project and JDK 17 or later. The repository examples use Kotlin 2.4.21.
-Choose a published library version from the [releases](https://github.com/gciatto/kt-constraints/releases).
+Choose a published library version from the [releases](https://github.com/kt-misc/kt-constraints/releases).
 Use that version in both coordinates below, replacing `<version>`.
 
 GitHub Packages requires authentication for public packages too. Create a personal access token with
@@ -20,7 +20,7 @@ environment. Keep the token out of your project files.
 In your `repositories` block, add `mavenCentral()` and this Maven repository:
 
 ```kotlin
-maven("https://maven.pkg.github.com/gciatto/kt-constraints") {
+maven("https://maven.pkg.github.com/kt-misc/kt-constraints") {
     credentials { username = System.getenv("GITHUB_ACTOR"); password = System.getenv("GITHUB_TOKEN") } }
 ```
 

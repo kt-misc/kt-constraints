@@ -31,7 +31,7 @@ All modules below are included by `settings.gradle.kts`. Publication eligibility
 
 Multiplatform Maven publications also have platform variants, for example `io.github.gciatto:kt-constraints-core-jvm`. Kotlin Multiplatform resolves these from the unsuffixed coordinate. JVM-only modules use the unsuffixed artifact name.
 
-The npm facade is published to GitHub Packages as `@gciatto/kt-constraints-interop-js`. The optional npmjs publication uses `kt-constraints-interop-js`. No other module has a separately published npm facade.
+The npm facade is published to GitHub Packages as `@kt-misc/kt-constraints-interop-js`. The optional npmjs publication uses `kt-constraints-interop-js`. No other module has a separately published npm facade.
 
 The C release assets are `kt-constraints-c-<version>-<target>.zip`, containing the library and generated header for `linuxX64`, `macosArm64` or `mingwX64`. They are not Maven publications.
 

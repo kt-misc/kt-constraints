@@ -8,14 +8,14 @@ You will solve a small Sudoku on Node using Z3 WebAssembly. This 4×4 puzzle use
 Create an empty project directory and run `npm init -y`. In that directory create `.npmrc`:
 
 ```ini
-@gciatto:registry=https://npm.pkg.github.com
+@kt-misc:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
 ```
 
 Set `GITHUB_TOKEN` in your shell to a GitHub token with `read:packages`, then install:
 
 ```sh
-npm install @gciatto/kt-constraints-interop-js
+npm install @kt-misc/kt-constraints-interop-js
 npm install --save-dev typescript
 ```
 
@@ -26,7 +26,7 @@ See [Install](../how-to/install.md) for other environments.
 ## 2. Build and solve the puzzle
 
 Save the following as `sudoku.mts`. **Change its import from `kt-constraints-interop-js` to
-`@gciatto/kt-constraints-interop-js`.** The unscoped name in the tested source is the repository's
+`@kt-misc/kt-constraints-interop-js`.** The unscoped name in the tested source is the repository's
 local package name; GitHub Packages publishes the scoped name.
 
 ```typescript

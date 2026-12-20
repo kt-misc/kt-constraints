@@ -7,7 +7,7 @@ library for your platform. This walkthrough uses Linux x64 and `cc`.
 ## 1. Get the shared library
 
 Download `kt-constraints-c-<version>-linuxX64.zip` from a
-[GitHub release](https://github.com/gciatto/kt-constraints/releases) and extract it into `lib`:
+[GitHub release](https://github.com/kt-misc/kt-constraints/releases) and extract it into `lib`:
 
 ```sh
 unzip kt-constraints-c-<version>-linuxX64.zip -d lib

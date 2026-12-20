@@ -12,7 +12,7 @@ dryRun="${3:-}"
 package="interop-js/build/dist/js/productionLibrary"
 case "$registry" in
     github)
-        owner="${GITHUB_REPOSITORY_OWNER:-gciatto}"
+        owner="${GITHUB_REPOSITORY_OWNER:-kt-misc}"
         staged="$(mktemp -d)"
         trap 'rm -rf "$staged"' EXIT
         cp -R "$package/." "$staged"

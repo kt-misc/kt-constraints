@@ -75,7 +75,7 @@ Serve the page and assets over HTTP with cross-origin isolation; the
 asset names do not replace MiniZinc’s three files.
 
 This setup comes from the browser boundary test. The import uses the repository’s local package
-name; installed applications use `@gciatto/kt-constraints-interop-js`.
+name; installed applications use `@kt-misc/kt-constraints-interop-js`.
 
 ```typescript
 --8<-- "interop-js/src/test/typescript/browser.mts:imports"

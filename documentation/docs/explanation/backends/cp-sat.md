@@ -22,7 +22,7 @@ The backend does not expose incremental assertion sessions, assumptions, unsatis
 
 The checked subset contains Boolean formulas, finite integer domains, sums, differences, products, weighted sums, min/max, element, tables, cardinalities and built-in structural globals. Top-level globals can use native translations; nested globals can require exact decompositions. A nested predicate is one used beneath a Boolean connective, such as negation or implication.
 
-The [support implementation](https://github.com/gciatto/kt-constraints/blob/develop/solve-cpsat/src/main/kotlin/io/github/gciatto/ktconstraints/solve/cpsat/translation/CpSatSupport.kt) sets a conservative magnitude margin of 2^61. Checks cover expression bounds and accumulated magnitudes, not just domain endpoints. This leaves room for intermediate comparisons within signed 64-bit arithmetic. Out-of-range models, real arithmetic, bit-vectors and unsupported expression classes are rejected. The model's arbitrary-precision integers are never silently narrowed.
+The [support implementation](https://github.com/kt-misc/kt-constraints/blob/develop/solve-cpsat/src/main/kotlin/io/github/gciatto/ktconstraints/solve/cpsat/translation/CpSatSupport.kt) sets a conservative magnitude margin of 2^61. Checks cover expression bounds and accumulated magnitudes, not just domain endpoints. This leaves room for intermediate comparisons within signed 64-bit arithmetic. Out-of-range models, real arithmetic, bit-vectors and unsupported expression classes are rejected. The model's arbitrary-precision integers are never silently narrowed.
 
 ## Options type
 

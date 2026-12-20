@@ -20,7 +20,7 @@ The default HiGHS instance has a mandatory 60,000 ms backend limit because OR-To
 
 Loading happens before a solve. A JS runtime initialization failure can throw before the portfolio exists; fallback does not recover from a failure of `AutoBackend.load()` itself. Availability and support are checked later for each model. Closing `AutoBackend` closes its closeable registered backends and their runtimes.
 
-Sources: [JVM defaults](https://github.com/gciatto/kt-constraints/blob/develop/solve-auto/src/jvmMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/DefaultBackends.jvm.kt), [JS defaults](https://github.com/gciatto/kt-constraints/blob/develop/solve-auto/src/jsMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/DefaultBackends.js.kt), [Native defaults](https://github.com/gciatto/kt-constraints/blob/develop/solve-auto/src/nativeMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/DefaultBackends.native.kt).
+Sources: [JVM defaults](https://github.com/kt-misc/kt-constraints/blob/develop/solve-auto/src/jvmMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/DefaultBackends.jvm.kt), [JS defaults](https://github.com/kt-misc/kt-constraints/blob/develop/solve-auto/src/jsMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/DefaultBackends.js.kt), [Native defaults](https://github.com/kt-misc/kt-constraints/blob/develop/solve-auto/src/nativeMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/DefaultBackends.native.kt).
 
 ## 2. Extract features and classify the model
 
@@ -44,7 +44,7 @@ The first matching row determines `problemClass`:
 
 A model is **linear** (`ModelFeatures.linear`) when it is a conjunction of relations without Boolean logic below the top-level conjunction (or, not, implication, equivalence), reification, globals, bit-vectors or products of variables: the shape simplex-based techniques take directly. For example, a model mixing reals and globals is classified as `SMT_REAL`, but still requires global-constraint support. Classification influences preference; full support inspection decides whether a translation is faithful.
 
-Source: [ModelFeatures](https://github.com/gciatto/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/feature/ModelFeatures.kt).
+Source: [ModelFeatures](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/feature/ModelFeatures.kt).
 
 ## 3. Reject ineligible routes before scoring
 
@@ -62,7 +62,7 @@ A decomposition listed by a support report is not a rejection. A high score cann
 
 `rank` returns a `Selection` with features, ordered candidates and a rejection map keyed by route ID. It can return an empty candidate list. Reading `Selection.best` or calling registry `select` then throws `NoCompatibleBackendException`. Automatic execution instead turns an empty ranking into `UnsupportedModelException` with every route rejection. Both lead with `Selection.diagnosis`: the model's class, then each required capability that no registered backend declares, such as `model needs NONLINEAR_REAL_OBJECTIVES, which no registered backend offers (the real objective multiplies variables, as a quadratic objective does)`. Duplicate IDs are rejected when constructing the registry.
 
-Source: [SolverRegistry](https://github.com/gciatto/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/registry/SolverRegistry.kt).
+Source: [SolverRegistry](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/registry/SolverRegistry.kt).
 
 ## 4. Score the eligible routes
 
@@ -98,7 +98,7 @@ For affinity, engine IDs `z3` and `cvc5` count as SMT; `choco`, `cp-sat`, `gecod
 
 The experimental `PerformanceEvidence` hook returns expected milliseconds for a problem class, route ID and model features, or null when unknown. `Heuristics.evidence` converts a known time to `-log10(1 + expectedMillis) / 3.0`, multiplied by its policy weight. `PerformanceEvidence.NONE` always returns null. No timing dataset or evidence heuristic is part of `DEFAULT`; benchmark recommendations below are not already encoded in the loader or policy.
 
-Sources: [Heuristics](https://github.com/gciatto/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/Heuristics.kt), [RankingPolicy](https://github.com/gciatto/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/RankingPolicy.kt), [PerformanceEvidence](https://github.com/gciatto/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/PerformanceEvidence.kt).
+Sources: [Heuristics](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/Heuristics.kt), [RankingPolicy](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/RankingPolicy.kt), [PerformanceEvidence](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/PerformanceEvidence.kt).
 
 For example, in a linear integer optimization model SCIP has one unused capability, globals,
 so its capability-fit score is −0.05. Each additional unused capability subtracts another 0.05,
@@ -121,7 +121,7 @@ For optimization, `FEASIBLE` is retained as an incumbent while racing continues.
 
 Fallback does not continue searching for optimality after returning a feasible incumbent. Neither strategy combines bounds, treats timeouts as infeasibility, or turns agreement among failures into proof.
 
-Source: [Portfolio](https://github.com/gciatto/kt-constraints/blob/develop/solve-auto/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/Portfolio.kt) and [Deadline](https://github.com/gciatto/kt-constraints/blob/develop/solve-auto/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/Deadline.kt).
+Source: [Portfolio](https://github.com/kt-misc/kt-constraints/blob/develop/solve-auto/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/Portfolio.kt) and [Deadline](https://github.com/kt-misc/kt-constraints/blob/develop/solve-auto/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/Deadline.kt).
 
 ## 6. Route enumeration to one backend
 
@@ -129,7 +129,7 @@ Source: [Portfolio](https://github.com/gciatto/kt-constraints/blob/develop/solve
 
 Enumeration does not use fallback or racing, even when `AutoStrategy.Race` was selected. There is no stream merging or retry after an enumeration failure. If no enumerator is eligible, it throws `UnsupportedModelException`. Sessions are routed the same way: `openSession` ranks the routes that declare incremental assertions and opens the session on the best one, without fallback, racing or retry.
 
-Source: [AutoSolver](https://github.com/gciatto/kt-constraints/blob/develop/solve-auto/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/AutoSolver.kt).
+Source: [AutoSolver](https://github.com/kt-misc/kt-constraints/blob/develop/solve-auto/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/auto/AutoSolver.kt).
 
 ## 7. Read the result and diagnostics
 
@@ -143,7 +143,7 @@ Distinguish this from no eligible routes, which throws `UnsupportedModelExceptio
 
 ## Worked JVM examples
 
-These are the three models in [AutoBackendJvmSpec](https://github.com/gciatto/kt-constraints/blob/develop/solve-auto/src/jvmTest/kotlin/io/github/gciatto/ktconstraints/solve/auto/AutoBackendJvmSpec.kt). Assume the default JVM engines are available and use default options and policy. The winners are ranks before execution, not guarantees that a race finishes in that order.
+These are the three models in [AutoBackendJvmSpec](https://github.com/kt-misc/kt-constraints/blob/develop/solve-auto/src/jvmTest/kotlin/io/github/gciatto/ktconstraints/solve/auto/AutoBackendJvmSpec.kt). Assume the default JVM engines are available and use default options and policy. The winners are ranks before execution, not guarantees that a race finishes in that order.
 
 | Model | Features and required capabilities | Scores and winner |
 |---|---|---|

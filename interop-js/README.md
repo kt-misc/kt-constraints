@@ -2,7 +2,7 @@
 
 An ES module with generated TypeScript declarations (`kt-constraints-interop-js.d.mts`), built by
 `./gradlew :interop-js:jsNodeProductionLibraryDistribution` into `build/dist/js/productionLibrary`. Releases publish it
-on GitHub Packages as `@gciatto/kt-constraints-interop-js` (see [Installation](https://gciatto.github.io/kt-constraints/how-to/install/)).
+on GitHub Packages as `@kt-misc/kt-constraints-interop-js` (see [Installation](https://kt-misc.github.io/kt-constraints/how-to/install/)).
 
 - **Modelling:** `new ModelBuilder()`, `intVar(name, min, max)` with `bigint` bounds, `boolVar(name)`, method-based
   expressions (`x.plus(y).eq(int(10))`, `a.and(b)`, `p.implies(q)`), and `sum`, `allDifferent`, `element`,
@@ -30,7 +30,7 @@ on GitHub Packages as `@gciatto/kt-constraints-interop-js` (see [Installation](h
   `Outcome.termination` are the Kotlin enum names as strings.
 
 ```ts
-import { ModelBuilder, allDifferent, int, loadZ3 } from "@gciatto/kt-constraints-interop-js";
+import { ModelBuilder, allDifferent, int, loadZ3 } from "@kt-misc/kt-constraints-interop-js";
 
 const builder = new ModelBuilder();
 const x = builder.intVar("x", 1n, 10n);

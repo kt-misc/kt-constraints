@@ -17,7 +17,7 @@ Run these commands sequentially:
 
 Inspect generated POMs from the local publication: group `io.github.gciatto`, artifact IDs `kt-constraints-<module>` and correctly prefixed target variants such as `kt-constraints-core-jvm`. Check license, SCM, developer metadata and dependencies. Maven task-graph dry runs alone do not inspect these files.
 
-Confirm the GitHub npm preview names `@gciatto/kt-constraints-interop-js`, while npmjs uses `kt-constraints-interop-js`. C assets must be named `kt-constraints-c-<version>-<target>.zip` and contain their matching shared library and generated header. `releaseAssets` produces only targets linkable by the current host; the release job runs on macOS to build Apple klibs and all three desktop C assets.
+Confirm the GitHub npm preview names `@kt-misc/kt-constraints-interop-js`, while npmjs uses `kt-constraints-interop-js`. C assets must be named `kt-constraints-c-<version>-<target>.zip` and contain their matching shared library and generated header. `releaseAssets` produces only targets linkable by the current host; the release job runs on macOS to build Apple klibs and all three desktop C assets.
 
 ## 2. Validate the release candidate
 
@@ -29,7 +29,7 @@ Keep the standard Gradle wrapper scripts, wrapper JAR and distribution checksum 
 
 | Destination | Enabled by | Credentials |
 |---|---|---|
-| GitHub Maven Packages at `maven.pkg.github.com/gciatto/kt-constraints` | `ENABLE_RELEASE=true` on the gated master push | Workflow `GITHUB_TOKEN`, mapped to `ORG_GRADLE_PROJECT_otherMavenUsername` and `ORG_GRADLE_PROJECT_otherMavenPassword` |
+| GitHub Maven Packages at `maven.pkg.github.com/kt-misc/kt-constraints` | `ENABLE_RELEASE=true` on the gated master push | Workflow `GITHUB_TOKEN`, mapped to `ORG_GRADLE_PROJECT_otherMavenUsername` and `ORG_GRADLE_PROJECT_otherMavenPassword` |
 | GitHub npm Packages | Same release gate | `GITHUB_PACKAGES_TOKEN` mapped from workflow `GITHUB_TOKEN` |
 | GitHub release C ZIPs | Same release gate | `GITHUB_TOKEN` with contents write |
 | Maven Central | Release gate plus `ENABLE_MAVEN_CENTRAL=true` | `MAVEN_USERNAME`, `MAVEN_PASSWORD`, `SIGNING_KEY`, `SIGNING_PASSWORD` secrets |

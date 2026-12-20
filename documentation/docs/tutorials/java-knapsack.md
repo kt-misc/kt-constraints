@@ -6,8 +6,8 @@ The Java facade builds the model and runs Choco, first with a blocking call and 
 
 ## 1. Add the dependencies
 
-Choose a version from [GitHub Packages](https://github.com/gciatto?tab=packages&repo_name=kt-constraints).
-Configure the Maven repository `https://maven.pkg.github.com/gciatto/kt-constraints` and Maven Central.
+Choose a version from [GitHub Packages](https://github.com/orgs/kt-misc/packages?repo_name=kt-constraints).
+Configure the Maven repository `https://maven.pkg.github.com/kt-misc/kt-constraints` and Maven Central.
 GitHub Packages requires your GitHub login and a token with `read:packages`; use your build tool's
 external credentials configuration. In Gradle, give the GitHub repository a `credentials` block
 whose `username` reads `System.getenv("GITHUB_ACTOR")` and whose `password` reads

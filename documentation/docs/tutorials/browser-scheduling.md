@@ -10,7 +10,7 @@ Job A needs machine 0 for 3 time units, then machine 1 for 2. Job B needs machin
 then machine 0 for 1. A machine can process only one operation at a time.
 
 Save this as `job-shop.mts`. Change the import's package name to
-`@gciatto/kt-constraints-interop-js`, the published name; the tested source uses the repository's
+`@kt-misc/kt-constraints-interop-js`, the published name; the tested source uses the repository's
 local package name.
 
 ```typescript

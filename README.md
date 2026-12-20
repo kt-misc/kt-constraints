@@ -3,17 +3,17 @@
 **One typed constraint model for Kotlin, Java, TypeScript and C, solved by Z3, CP-SAT, Choco, SCIP, HiGHS,
 MiniZinc or a pure-Kotlin engine on the JVM, Node, the browser and native targets, with exact model arithmetic.**
 
-[![CI](https://github.com/gciatto/kt-constraints/actions/workflows/dispatcher.yml/badge.svg)](https://github.com/gciatto/kt-constraints/actions/workflows/dispatcher.yml)
+[![CI](https://github.com/kt-misc/kt-constraints/actions/workflows/dispatcher.yml/badge.svg)](https://github.com/kt-misc/kt-constraints/actions/workflows/dispatcher.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-7F52FF.svg)
-[![Release](https://img.shields.io/github/v/release/gciatto/kt-constraints)](https://github.com/gciatto/kt-constraints/releases)
+[![Release](https://img.shields.io/github/v/release/kt-misc/kt-constraints)](https://github.com/kt-misc/kt-constraints/releases)
 
 Kt-Constraints is a Kotlin Multiplatform library for constraint programming, SMT and linear/mixed-integer programming
 (LP/MILP). You describe a problem once, as an immutable, solver-independent model. The library hands it to a solver
 suited to the problem and platform, and reports which solver answered and what it actually proved.
 
-**[Documentation](https://gciatto.github.io/kt-constraints/)**: tutorials for each language, a cookbook of classic
-problems, the full reference with the [API docs](https://gciatto.github.io/kt-constraints/api/), and how it all works inside.
+**[Documentation](https://kt-misc.github.io/kt-constraints/)**: tutorials for each language, a cookbook of classic
+problems, the full reference with the [API docs](https://kt-misc.github.io/kt-constraints/api/), and how it all works inside.
 
 ```kotlin
 import io.github.gciatto.ktconstraints.model.ConstraintScope
@@ -35,7 +35,7 @@ suspend fun main() =
     }
 ```
 
-This is the tested model from the [LP/MILP guide](https://gciatto.github.io/kt-constraints/how-to/linear-programs/),
+This is the tested model from the [LP/MILP guide](https://kt-misc.github.io/kt-constraints/how-to/linear-programs/),
 which also shows its continuous LP relaxation, Java and TypeScript usage, and floating-point solver options.
 
 ## Why Kt-Constraints
@@ -84,7 +84,7 @@ Every ✅ means that CI runs the real engine there and fails if it is missing or
 
 The JVM solvers are tested on Linux, macOS and Windows, and Z3 Native on Linux, macOS and Windows. The JVM solvers
 need no separate installation, because their native libraries come with their Maven dependencies. The MiniZinc
-routes need a MiniZinc installation. See [Backend availability](https://gciatto.github.io/kt-constraints/reference/platform-availability/) for the exact
+routes need a MiniZinc installation. See [Backend availability](https://kt-misc.github.io/kt-constraints/reference/platform-availability/) for the exact
 platform-by-platform evidence.
 
 ## How fast is it?
@@ -130,7 +130,7 @@ tolerance is given.
   Node's CLI. They pay off on models that need a specific engine, or a decomposition that MiniZinc does better.
 
 The methodology, all families and scales, the MiniZinc engines, and the selection rules drawn from these numbers
-are in the [benchmarks reference](https://gciatto.github.io/kt-constraints/reference/benchmarks/).
+are in the [benchmarks reference](https://kt-misc.github.io/kt-constraints/reference/benchmarks/).
 
 ## Three ways to solve
 
@@ -164,10 +164,10 @@ ChocoStore().use { store ->
 
 Batch solving, incremental sessions and constraint stores are separate, capability-checked APIs. Incremental
 optimization uses the active assertions; Kotlin starts a fresh linear search per call and retains SAT work for
-integer objectives with logic or globals. See [incremental sessions](https://gciatto.github.io/kt-constraints/how-to/incremental-sessions/).
+integer objectives with logic or globals. See [incremental sessions](https://kt-misc.github.io/kt-constraints/how-to/incremental-sessions/).
 `AutoBackend` is a backend like the others that chooses among the solvers available on the current platform. Ranking
 is extensible, and it can try solvers one after another or race several in parallel. See
-[Logic engines](https://gciatto.github.io/kt-constraints/explanation/solving-modes/) for the store API.
+[Logic engines](https://kt-misc.github.io/kt-constraints/explanation/solving-modes/) for the store API.
 
 ## From Java, TypeScript and C
 
@@ -191,7 +191,7 @@ TypeScript gets an ES module with generated declarations, `bigint` integers, `Pr
 and `for await` over solutions (`:interop-js`):
 
 ```ts
-import { ModelBuilder, allDifferent, int, loadZ3 } from "@gciatto/kt-constraints-interop-js";
+import { ModelBuilder, allDifferent, int, loadZ3 } from "@kt-misc/kt-constraints-interop-js";
 
 const builder = new ModelBuilder();
 const x = builder.intVar("x", 1n, 10n);
@@ -217,15 +217,15 @@ Releases are published on GitHub:
 | For | Where |
 |---|---|
 | Kotlin (JVM, JS, Native) and Java | [GitHub Packages](https://github.com/gciatto?tab=packages&repo_name=kt-constraints) Maven registry, `io.github.gciatto:kt-constraints-*` |
-| TypeScript / JavaScript | GitHub Packages npm registry, `@gciatto/kt-constraints-interop-js` |
-| C | `kt-constraints-c-<version>-<target>.zip` for Linux x64, macOS arm64 and Windows x64, attached to each [release](https://github.com/gciatto/kt-constraints/releases) |
+| TypeScript / JavaScript | GitHub Packages npm registry, `@kt-misc/kt-constraints-interop-js` |
+| C | `kt-constraints-c-<version>-<target>.zip` for Linux x64, macOS arm64 and Windows x64, attached to each [release](https://github.com/kt-misc/kt-constraints/releases) |
 
 GitHub Packages asks for a token even for public packages: a personal access token with `read:packages`.
 
 ```kotlin
 repositories {
     mavenCentral()
-    maven("https://maven.pkg.github.com/gciatto/kt-constraints") {
+    maven("https://maven.pkg.github.com/kt-misc/kt-constraints") {
         credentials {
             username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
             password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
@@ -239,12 +239,12 @@ dependencies {
 ```
 
 ```bash
-echo '@gciatto:registry=https://npm.pkg.github.com' >> .npmrc
+echo '@kt-misc:registry=https://npm.pkg.github.com' >> .npmrc
 echo '//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}' >> .npmrc
-npm install @gciatto/kt-constraints-interop-js
+npm install @kt-misc/kt-constraints-interop-js
 ```
 
-[Installation](https://gciatto.github.io/kt-constraints/how-to/install/) covers Maven, the C library, building from source, and the runtime each solver
+[Installation](https://kt-misc.github.io/kt-constraints/how-to/install/) covers Maven, the C library, building from source, and the runtime each solver
 needs. Publishing on Maven Central and npmjs is planned.
 
 **Good to know:** not available yet: MiniZinc execution from Kotlin/Native on Windows,
@@ -272,7 +272,7 @@ FlatZinc interchange, Gurobi, and propagating constraint stores beyond Choco.
 ./gradlew :documentation:assembleSite          # docs site (needs `pip install mkdocs-material`)
 ```
 
-Start with [Architecture](https://gciatto.github.io/kt-constraints/explanation/architecture/) and [Contributing](CONTRIBUTING.md). Kt-Constraints is independent
+Start with [Architecture](https://kt-misc.github.io/kt-constraints/explanation/architecture/) and [Contributing](CONTRIBUTING.md). Kt-Constraints is independent
 of [2p-Kt](https://github.com/tuProlog/2p-kt), although it follows that project's conventions.
 
 ## License

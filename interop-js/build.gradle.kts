@@ -28,8 +28,8 @@ kotlin.js {
             customField("description", "Kotlin Multiplatform constraint programming and SMT, as an ES module with TypeScript types")
             customField("license", "Apache-2.0")
             customField("type", "module")
-            customField("repository", mapOf("type" to "git", "url" to "git+https://github.com/gciatto/kt-constraints.git"))
-            customField("homepage", "https://github.com/gciatto/kt-constraints/tree/master/interop-js")
+            customField("repository", mapOf("type" to "git", "url" to "git+https://github.com/kt-misc/kt-constraints.git"))
+            customField("homepage", "https://github.com/kt-misc/kt-constraints/tree/master/interop-js")
             customField("keywords", listOf("constraint-programming", "smt", "z3", "minizinc", "solver", "typescript"))
             customField("engines", mapOf("node" to ">=22"))
             customField(

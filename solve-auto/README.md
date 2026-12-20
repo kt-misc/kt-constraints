@@ -33,4 +33,4 @@ Ranking is extensible: implement `RankingHeuristic` and pass `RankingPolicy.DEFA
 experimental.
 
 `./gradlew :solve-auto:jvmBenchmark` runs the benchmark catalogue on every eligible route (see
-[benchmarks](https://gciatto.github.io/kt-constraints/reference/benchmarks/)).
+[benchmarks](https://kt-misc.github.io/kt-constraints/reference/benchmarks/)).

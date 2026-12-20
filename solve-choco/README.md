@@ -22,4 +22,4 @@ ChocoBackend().createSolver().use { solver ->
 }
 ```
 
-See [the solvers and routes reference](https://gciatto.github.io/kt-constraints/reference/solvers-and-routes/).
+See [the solvers and routes reference](https://kt-misc.github.io/kt-constraints/reference/solvers-and-routes/).

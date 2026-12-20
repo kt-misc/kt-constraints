@@ -20,7 +20,7 @@ All implemented routes belong to `:solve-minizinc`, artifact `kt-constraints-sol
 
 `MiniZincGecodeBackend` is a source-compatible JVM entry point delegating to the Gecode backend. It does not fall back to another engine.
 
-The public `MiniZincCompiler` implements `ConstraintCompiler<MiniZincModel>`. It emits MiniZinc source, with source-variable mappings and a selected engine, rather than implementing a standalone FlatZinc transport. **FlatZinc** is MiniZinc's lower-level interchange language. The reserved `:solve-flatzinc` module has no operational adapter; it is not a dependency required to execute these routes. See the [compiler source](https://github.com/gciatto/kt-constraints/blob/develop/solve-minizinc/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/minizinc/MiniZincCompiler.kt) and [architecture](../architecture.md).
+The public `MiniZincCompiler` implements `ConstraintCompiler<MiniZincModel>`. It emits MiniZinc source, with source-variable mappings and a selected engine, rather than implementing a standalone FlatZinc transport. **FlatZinc** is MiniZinc's lower-level interchange language. The reserved `:solve-flatzinc` module has no operational adapter; it is not a dependency required to execute these routes. See the [compiler source](https://github.com/kt-misc/kt-constraints/blob/develop/solve-minizinc/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/minizinc/MiniZincCompiler.kt) and [architecture](../architecture.md).
 
 ## Platforms and runtime requirements
 
@@ -47,11 +47,11 @@ The compiler supports Boolean formulas, finite integer domains, arithmetic, elem
 | CP-SAT | 2,147,483,646 | Deliberately smaller than the direct CP-SAT margin |
 | HiGHS, CBC | 1,000,000 | Multiplication must be affine: at least one factor has a fixed value |
 
-Bounds cover literals, domains and intermediates. Reals, bit-vectors, unsupported expressions and out-of-range arithmetic are rejected before execution. MiniZinc's broader language is not automatically part of this adapter's model API. These limits come from [MiniZincEngine](https://github.com/gciatto/kt-constraints/blob/develop/solve-minizinc/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/minizinc/MiniZincEngine.kt) and its lowering.
+Bounds cover literals, domains and intermediates. Reals, bit-vectors, unsupported expressions and out-of-range arithmetic are rejected before execution. MiniZinc's broader language is not automatically part of this adapter's model API. These limits come from [MiniZincEngine](https://github.com/kt-misc/kt-constraints/blob/develop/solve-minizinc/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/minizinc/MiniZincEngine.kt) and its lowering.
 
 ## Options type
 
-`MiniZincOptions` implements `BackendOptions` for the JVM CLI routes: optional `randomSeed`, optional positive `threads`, and `freeSearch = false`. The CLI uses seed, parallelism and free-search flags; CBC skips the seed. The JS routes do not apply these tuning options yet. Ordinary `SolveOptions` time and solution limits remain separate. See the [options source](https://github.com/gciatto/kt-constraints/blob/develop/solve-minizinc/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/minizinc/MiniZincOptions.kt).
+`MiniZincOptions` implements `BackendOptions` for the JVM CLI routes: optional `randomSeed`, optional positive `threads`, and `freeSearch = false`. The CLI uses seed, parallelism and free-search flags; CBC skips the seed. The JS routes do not apply these tuning options yet. Ordinary `SolveOptions` time and solution limits remain separate. See the [options source](https://github.com/kt-misc/kt-constraints/blob/develop/solve-minizinc/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/minizinc/MiniZincOptions.kt).
 
 ## Performance
 
