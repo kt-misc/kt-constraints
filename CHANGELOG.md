@@ -1,3 +1,5 @@
+## [4.1.1](https://github.com/kt-misc/kt-constraints/compare/4.1.0...4.1.1) (2026-12-20)
+
 ## [4.1.0](https://github.com/gciatto/kt-constraints/compare/4.0.0...4.1.0) (2026-11-28)
 
 ### Features
