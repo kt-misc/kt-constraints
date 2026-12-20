@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   build-lib:
-    name: Build · lib (with checks)
+    name: Build
     runs-on: ubuntu-26.04
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
@@ -35,7 +35,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: TASK='lib.build' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew assemble jvmTestClasses testClasses typecheckTypescriptUsage ktlintCheck detektAll verifyTestImports --parallel --continue'
+          check-command: TASK='lib.build' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew compileAll typecheckTypescriptUsage ktlintCheck detektAll verifyTestImports --parallel --continue'
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -115,7 +115,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   test-lib-macos:
-    name: Test · lib · macOS 26 · Java 21, Native
+    name: Test · lib · macOS 26 · Java 17, 21, 25, Native
     runs-on: macos-26
     needs:
       - build-lib
@@ -142,46 +142,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: status=0; TASK='lib.test.macos.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.macos.native' PREVIOUS='lib.test.macos.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew :core:macosArm64Test :model:macosArm64Test :dsl:macosArm64Test :solve:macosArm64Test :solve-spi:macosArm64Test :test-solve:macosArm64Test :solve-kotlin:macosArm64Test :solve-minizinc:macosArm64Test :solve-z3:macosArm64Test :solve-linear:macosArm64Test :solve-highs:macosArm64Test :solve-auto:macosArm64Test :interop-c:nativeUsageTest --parallel --continue' || status=1; exit "$status"
-          should-deploy: false
-          should-run-codecov: false
-      - name: Upload reports
-        if: "!cancelled()"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gha-gen-reports-lib.test.macos.java21
-          path: ${{ runner.temp }}/gha-gen-reports
-          if-no-files-found: ignore
-          retention-days: 7
-  test-lib-macos-java17:
-    name: Test · lib · macOS 26 · Java 17
-    runs-on: macos-26
-    needs:
-      - build-lib
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Provision the pinned HiGHS C library
-        run: ./.github/scripts/provision-highs.sh
-        shell: bash
-      - name: Run Gradle task group
-        id: gradle
-        uses: DanySK/build-check-deploy-gradle-action@51381e61be6d527c330f3c69913b5c6256fa15ee # 4.0.52
-        with:
-          java-version: "17"
-          java-distribution: temurin
-          working-directory: "."
-          retries-on-failure: 1
-          enable-cache: true
-          build-command: "true"
-          check-command: TASK='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue'
+          check-command: status=0; TASK='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.macos.java21' PREVIOUS='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest test --parallel --continue' || status=1; TASK='lib.test.macos.java25' PREVIOUS='lib.test.macos.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.macos.native' PREVIOUS='lib.test.macos.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew :core:macosArm64Test :model:macosArm64Test :dsl:macosArm64Test :solve:macosArm64Test :solve-spi:macosArm64Test :test-solve:macosArm64Test :solve-kotlin:macosArm64Test :solve-minizinc:macosArm64Test :solve-z3:macosArm64Test :solve-linear:macosArm64Test :solve-highs:macosArm64Test :solve-auto:macosArm64Test :interop-c:nativeUsageTest --parallel --continue' || status=1; exit "$status"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -192,47 +153,8 @@ jobs:
           path: ${{ runner.temp }}/gha-gen-reports
           if-no-files-found: ignore
           retention-days: 7
-  test-lib-macos-java25:
-    name: Test · lib · macOS 26 · Java 25
-    runs-on: macos-26
-    needs:
-      - build-lib
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Provision the pinned HiGHS C library
-        run: ./.github/scripts/provision-highs.sh
-        shell: bash
-      - name: Run Gradle task group
-        id: gradle
-        uses: DanySK/build-check-deploy-gradle-action@51381e61be6d527c330f3c69913b5c6256fa15ee # 4.0.52
-        with:
-          java-version: "25"
-          java-distribution: temurin
-          working-directory: "."
-          retries-on-failure: 1
-          enable-cache: true
-          build-command: "true"
-          check-command: TASK='lib.test.macos.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue'
-          should-deploy: false
-          should-run-codecov: false
-      - name: Upload reports
-        if: "!cancelled()"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gha-gen-reports-lib.test.macos.java25
-          path: ${{ runner.temp }}/gha-gen-reports
-          if-no-files-found: ignore
-          retention-days: 7
   test-lib-ubuntu:
-    name: Test · lib · Ubuntu 26.04 · Java 21, JS on Node 22, 24, 26, Native
+    name: Test · lib · Ubuntu 26.04 · Java 17, 21, 25, JS on Node 22, 24, 26, Native
     runs-on: ubuntu-26.04
     needs:
       - build-lib
@@ -259,46 +181,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: status=0; TASK='lib.test.ubuntu.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.ubuntu.js22' PREVIOUS='lib.test.ubuntu.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=22-latest' || status=1; TASK='lib.test.ubuntu.js24' PREVIOUS='lib.test.ubuntu.js22' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=24-latest' || status=1; TASK='lib.test.ubuntu.js26' PREVIOUS='lib.test.ubuntu.js24' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=26-latest' || status=1; TASK='lib.test.ubuntu.native' PREVIOUS='lib.test.ubuntu.js26' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew :core:linuxX64Test :model:linuxX64Test :dsl:linuxX64Test :solve:linuxX64Test :solve-spi:linuxX64Test :test-solve:linuxX64Test :solve-kotlin:linuxX64Test :solve-minizinc:linuxX64Test :solve-z3:linuxX64Test :solve-linear:linuxX64Test :solve-highs:linuxX64Test :solve-auto:linuxX64Test :interop-c:nativeUsageTest --parallel --continue' || status=1; exit "$status"
-          should-deploy: false
-          should-run-codecov: false
-      - name: Upload reports
-        if: "!cancelled()"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gha-gen-reports-lib.test.ubuntu.java21
-          path: ${{ runner.temp }}/gha-gen-reports
-          if-no-files-found: ignore
-          retention-days: 7
-  test-lib-ubuntu-java17:
-    name: Test · lib · Ubuntu 26.04 · Java 17
-    runs-on: ubuntu-26.04
-    needs:
-      - build-lib
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Provision the pinned HiGHS C library
-        run: ./.github/scripts/provision-highs.sh
-        shell: bash
-      - name: Run Gradle task group
-        id: gradle
-        uses: DanySK/build-check-deploy-gradle-action@51381e61be6d527c330f3c69913b5c6256fa15ee # 4.0.52
-        with:
-          java-version: "17"
-          java-distribution: temurin
-          working-directory: "."
-          retries-on-failure: 1
-          enable-cache: true
-          build-command: "true"
-          check-command: TASK='lib.test.ubuntu.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue'
+          check-command: status=0; TASK='lib.test.ubuntu.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.ubuntu.java21' PREVIOUS='lib.test.ubuntu.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest test --parallel --continue' || status=1; TASK='lib.test.ubuntu.java25' PREVIOUS='lib.test.ubuntu.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.ubuntu.js22' PREVIOUS='lib.test.ubuntu.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=22-latest' || status=1; TASK='lib.test.ubuntu.js24' PREVIOUS='lib.test.ubuntu.js22' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=24-latest' || status=1; TASK='lib.test.ubuntu.js26' PREVIOUS='lib.test.ubuntu.js24' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=26-latest' || status=1; TASK='lib.test.ubuntu.native' PREVIOUS='lib.test.ubuntu.js26' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew :core:linuxX64Test :model:linuxX64Test :dsl:linuxX64Test :solve:linuxX64Test :solve-spi:linuxX64Test :test-solve:linuxX64Test :solve-kotlin:linuxX64Test :solve-minizinc:linuxX64Test :solve-z3:linuxX64Test :solve-linear:linuxX64Test :solve-highs:linuxX64Test :solve-auto:linuxX64Test :interop-c:nativeUsageTest --parallel --continue' || status=1; exit "$status"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -309,47 +192,8 @@ jobs:
           path: ${{ runner.temp }}/gha-gen-reports
           if-no-files-found: ignore
           retention-days: 7
-  test-lib-ubuntu-java25:
-    name: Test · lib · Ubuntu 26.04 · Java 25
-    runs-on: ubuntu-26.04
-    needs:
-      - build-lib
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Provision the pinned HiGHS C library
-        run: ./.github/scripts/provision-highs.sh
-        shell: bash
-      - name: Run Gradle task group
-        id: gradle
-        uses: DanySK/build-check-deploy-gradle-action@51381e61be6d527c330f3c69913b5c6256fa15ee # 4.0.52
-        with:
-          java-version: "25"
-          java-distribution: temurin
-          working-directory: "."
-          retries-on-failure: 1
-          enable-cache: true
-          build-command: "true"
-          check-command: TASK='lib.test.ubuntu.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue'
-          should-deploy: false
-          should-run-codecov: false
-      - name: Upload reports
-        if: "!cancelled()"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gha-gen-reports-lib.test.ubuntu.java25
-          path: ${{ runner.temp }}/gha-gen-reports
-          if-no-files-found: ignore
-          retention-days: 7
   test-lib-windows:
-    name: Test · lib · Windows 2025 · Java 21, Native
+    name: Test · lib · Windows 2025 · Java 17, 21, 25, Native
     runs-on: windows-2025
     needs:
       - build-lib
@@ -376,46 +220,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: status=0; TASK='lib.test.windows.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.windows.native' PREVIOUS='lib.test.windows.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew :core:mingwX64Test :model:mingwX64Test :dsl:mingwX64Test :solve:mingwX64Test :solve-spi:mingwX64Test :test-solve:mingwX64Test :solve-kotlin:mingwX64Test :solve-minizinc:mingwX64Test :solve-z3:mingwX64Test :solve-linear:mingwX64Test :solve-highs:mingwX64Test :solve-auto:mingwX64Test --parallel --continue' || status=1; exit "$status"
-          should-deploy: false
-          should-run-codecov: false
-      - name: Upload reports
-        if: "!cancelled()"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gha-gen-reports-lib.test.windows.java21
-          path: ${{ runner.temp }}/gha-gen-reports
-          if-no-files-found: ignore
-          retention-days: 7
-  test-lib-windows-java17:
-    name: Test · lib · Windows 2025 · Java 17
-    runs-on: windows-2025
-    needs:
-      - build-lib
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Provision the pinned HiGHS C library
-        run: ./.github/scripts/provision-highs.sh
-        shell: bash
-      - name: Run Gradle task group
-        id: gradle
-        uses: DanySK/build-check-deploy-gradle-action@51381e61be6d527c330f3c69913b5c6256fa15ee # 4.0.52
-        with:
-          java-version: "17"
-          java-distribution: temurin
-          working-directory: "."
-          retries-on-failure: 1
-          enable-cache: true
-          build-command: "true"
-          check-command: TASK='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue'
+          check-command: status=0; TASK='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.windows.java21' PREVIOUS='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest test --parallel --continue' || status=1; TASK='lib.test.windows.java25' PREVIOUS='lib.test.windows.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.windows.native' PREVIOUS='lib.test.windows.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew :core:mingwX64Test :model:mingwX64Test :dsl:mingwX64Test :solve:mingwX64Test :solve-spi:mingwX64Test :test-solve:mingwX64Test :solve-kotlin:mingwX64Test :solve-minizinc:mingwX64Test :solve-z3:mingwX64Test :solve-linear:mingwX64Test :solve-highs:mingwX64Test :solve-auto:mingwX64Test --parallel --continue' || status=1; exit "$status"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -423,45 +228,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gha-gen-reports-lib.test.windows.java17
-          path: ${{ runner.temp }}/gha-gen-reports
-          if-no-files-found: ignore
-          retention-days: 7
-  test-lib-windows-java25:
-    name: Test · lib · Windows 2025 · Java 25
-    runs-on: windows-2025
-    needs:
-      - build-lib
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Provision the pinned HiGHS C library
-        run: ./.github/scripts/provision-highs.sh
-        shell: bash
-      - name: Run Gradle task group
-        id: gradle
-        uses: DanySK/build-check-deploy-gradle-action@51381e61be6d527c330f3c69913b5c6256fa15ee # 4.0.52
-        with:
-          java-version: "25"
-          java-distribution: temurin
-          working-directory: "."
-          retries-on-failure: 1
-          enable-cache: true
-          build-command: "true"
-          check-command: TASK='lib.test.windows.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue'
-          should-deploy: false
-          should-run-codecov: false
-      - name: Upload reports
-        if: "!cancelled()"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gha-gen-reports-lib.test.windows.java25
           path: ${{ runner.temp }}/gha-gen-reports
           if-no-files-found: ignore
           retention-days: 7
@@ -618,14 +384,8 @@ jobs:
       - build-lib
       - test-browser
       - test-lib-macos
-      - test-lib-macos-java17
-      - test-lib-macos-java25
       - test-lib-ubuntu
-      - test-lib-ubuntu-java17
-      - test-lib-ubuntu-java25
       - test-lib-windows
-      - test-lib-windows-java17
-      - test-lib-windows-java25
       - test-minizinc
       - test-publication
       - docs
@@ -652,8 +412,8 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           REPORTS: ${{ runner.temp }}/gha-gen-reports
-          TASKS: '{"lib.build":["build-lib","Build","lib",""],"browser.test":["test-browser","Test","browser",""],"lib.test.macos.java21":["test-lib-macos","Test","lib · macOS 26","Java 21"],"lib.test.macos.native":["test-lib-macos","Test","lib · macOS 26","Native"],"lib.test.macos.java17":["test-lib-macos-java17","Test","lib · macOS 26","Java 17"],"lib.test.macos.java25":["test-lib-macos-java25","Test","lib · macOS 26","Java 25"],"lib.test.ubuntu.java21":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 21"],"lib.test.ubuntu.js22":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 22"],"lib.test.ubuntu.js24":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 24"],"lib.test.ubuntu.js26":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 26"],"lib.test.ubuntu.native":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Native"],"lib.test.ubuntu.java17":["test-lib-ubuntu-java17","Test","lib · Ubuntu 26.04","Java 17"],"lib.test.ubuntu.java25":["test-lib-ubuntu-java25","Test","lib · Ubuntu 26.04","Java 25"],"lib.test.windows.java21":["test-lib-windows","Test","lib · Windows 2025","Java 21"],"lib.test.windows.native":["test-lib-windows","Test","lib · Windows 2025","Native"],"lib.test.windows.java17":["test-lib-windows-java17","Test","lib · Windows 2025","Java 17"],"lib.test.windows.java25":["test-lib-windows-java25","Test","lib · Windows 2025","Java 25"],"minizinc.test":["test-minizinc","Test","minizinc",""],"publication.test":["test-publication","Test","publication",""]}'
-          JOBS: '{"build-lib":"Build · lib (with checks)","test-browser":"Test · browser","test-lib-macos":"Test · lib · macOS 26 · Java 21, Native","test-lib-macos-java17":"Test · lib · macOS 26 · Java 17","test-lib-macos-java25":"Test · lib · macOS 26 · Java 25","test-lib-ubuntu":"Test · lib · Ubuntu 26.04 · Java 21, JS on Node 22, 24, 26, Native","test-lib-ubuntu-java17":"Test · lib · Ubuntu 26.04 · Java 17","test-lib-ubuntu-java25":"Test · lib · Ubuntu 26.04 · Java 25","test-lib-windows":"Test · lib · Windows 2025 · Java 21, Native","test-lib-windows-java17":"Test · lib · Windows 2025 · Java 17","test-lib-windows-java25":"Test · lib · Windows 2025 · Java 25","test-minizinc":"Test · minizinc","test-publication":"Test · publication","docs":"Docs"}'
+          TASKS: '{"lib.build":["build-lib","Build","lib",""],"browser.test":["test-browser","Test","browser",""],"lib.test.macos.java17":["test-lib-macos","Test","lib · macOS 26","Java 17"],"lib.test.macos.java21":["test-lib-macos","Test","lib · macOS 26","Java 21"],"lib.test.macos.java25":["test-lib-macos","Test","lib · macOS 26","Java 25"],"lib.test.macos.native":["test-lib-macos","Test","lib · macOS 26","Native"],"lib.test.ubuntu.java17":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 17"],"lib.test.ubuntu.java21":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 21"],"lib.test.ubuntu.java25":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 25"],"lib.test.ubuntu.js22":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 22"],"lib.test.ubuntu.js24":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 24"],"lib.test.ubuntu.js26":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 26"],"lib.test.ubuntu.native":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Native"],"lib.test.windows.java17":["test-lib-windows","Test","lib · Windows 2025","Java 17"],"lib.test.windows.java21":["test-lib-windows","Test","lib · Windows 2025","Java 21"],"lib.test.windows.java25":["test-lib-windows","Test","lib · Windows 2025","Java 25"],"lib.test.windows.native":["test-lib-windows","Test","lib · Windows 2025","Native"],"minizinc.test":["test-minizinc","Test","minizinc",""],"publication.test":["test-publication","Test","publication",""]}'
+          JOBS: '{"build-lib":"Build","test-browser":"Test · browser","test-lib-macos":"Test · lib · macOS 26 · Java 17, 21, 25, Native","test-lib-ubuntu":"Test · lib · Ubuntu 26.04 · Java 17, 21, 25, JS on Node 22, 24, 26, Native","test-lib-windows":"Test · lib · Windows 2025 · Java 17, 21, 25, Native","test-minizinc":"Test · minizinc","test-publication":"Test · publication","docs":"Docs"}'
           TEAM: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
   release:
     name: Release

@@ -7,22 +7,28 @@ name: CI/CD
 branches:
   stable: [master]
 execution:
-  # Suites of one OS that share a Gradle JVM run on one runner (JVM 21, JS and Native); JDK 17 and 25 keep their own.
+  # One Test job per OS: its JVM (every JDK), JS and Native suites run in sequence on one runner.
   strategy: compact
 components:
   lib:
     profile: kotlin-mpp
     options:
       os: [ubuntu-latest, macos-latest, windows-latest]
-      # Build: compilation (JVM test code and the TypeScript usage checks included) and static checks.
-      # The tests run in the Test jobs, which start only if Build passes.
+      # Build: compilation of every main and test source set the host can build (compileAll, see build.gradle.kts),
+      # the TypeScript usage checks and static checks. The tests run in the Test jobs, which start only if Build passes.
       tasks:
-        build: [assemble, jvmTestClasses, testClasses, typecheckTypescriptUsage]
+        build: [compileAll, typecheckTypescriptUsage]
         check: []
         lint: [ktlintCheck, detektAll, verifyTestImports]
-      # Every supported LTS line from the minimum up; new lines join on regeneration.
+      # Every supported LTS line from 17 up, all on one runner per OS: Gradle runs on JDK 21 and the other JDKs
+      # come from toolchains (jvmTestJdk<N>, see build.gradle.kts). A new LTS line fails generation until mapped here.
       java:
         versions: ['lts>=17']
+        strategy: toolchains
+        taskMap:
+          'temurin:17': [jvmTestJdk17]
+          'temurin:21': [jvmTest, test]
+          'temurin:25': [jvmTestJdk25]
       js:
         os: [ubuntu-latest]
         versions: ['lts>=22']
