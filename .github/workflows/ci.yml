@@ -35,7 +35,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: TASK='lib.build' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew assemble check koverXmlReport ktlintCheck detektAll --parallel --continue'
+          check-command: TASK='lib.build' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew assemble jvmTestClasses testClasses typecheckTypescriptUsage ktlintCheck detektAll verifyTestImports --parallel --continue'
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -46,9 +46,11 @@ jobs:
           path: ${{ runner.temp }}/gha-gen-reports
           if-no-files-found: ignore
           retention-days: 7
-  check-browser:
-    name: Check · browser
+  test-browser:
+    name: Test · browser
     runs-on: ubuntu-26.04
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -66,6 +68,8 @@ jobs:
           java-version: "21"
       - id: setup_1
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          add-job-summary: never
       - name: "MINIZINC_BROWSER_TEST=true CHROME_BIN=/usr/bin/google-chrome ./gradlew : …"
         id: task_0_0
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' }}
@@ -100,117 +104,21 @@ jobs:
         run: bash .github/scripts/report-task.sh
         shell: bash
         env:
-          TASK: browser.check
+          TASK: browser.test
           TASK_RESULT: ${{ steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.task_0_0.outcome == 'success' && steps.task_0_1.outcome == 'success' && steps.task_0_2.outcome == 'success' && 'success' || 'failed-or-skipped' }}
       - name: Upload reports
         if: "!cancelled()"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gha-gen-reports-browser.check
-          path: ${{ runner.temp }}/gha-gen-reports
-          if-no-files-found: ignore
-          retention-days: 7
-  check-minizinc:
-    name: Check · minizinc
-    runs-on: ubuntu-26.04
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: setup_0
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - id: setup_1
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Install the pinned MiniZinc multi-engine bundle
-        id: setup_2
-        run: ./.github/scripts/provision-minizinc.sh
-        shell: bash
-      - name: MINIZINC_EXECUTABLE=minizinc MINIZINC_ENGINES=gecode,chuffed,cp-sat,high …
-        id: task_0_0
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' }}
-        run: MINIZINC_EXECUTABLE=minizinc MINIZINC_ENGINES=gecode,chuffed,cp-sat,highs,cbc ./gradlew :solve-minizinc:jvmTest :solve-minizinc:jsNodeTest :solve-minizinc:linuxX64Test :interop-js:typescriptUsageTest --continue
-        shell: bash
-      - name: Report
-        if: "!cancelled()"
-        run: bash .github/scripts/report-task.sh
-        shell: bash
-        env:
-          TASK: minizinc.check
-          TASK_RESULT: ${{ steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' && steps.task_0_0.outcome == 'success' && 'success' || 'failed-or-skipped' }}
-      - name: Upload reports
-        if: "!cancelled()"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gha-gen-reports-minizinc.check
-          path: ${{ runner.temp }}/gha-gen-reports
-          if-no-files-found: ignore
-          retention-days: 7
-  check-publication:
-    name: Check · publication
-    runs-on: ubuntu-26.04
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: read
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: setup_0
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - id: setup_1
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - id: setup_2
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-      - name: ./gradlew publishAllPublicationsToGithubRepository publishAllPublication …
-        id: task_0_0
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' }}
-        run: ./gradlew publishAllPublicationsToGithubRepository publishAllPublicationsToProjectLocalRepository zipMavenCentralPortalPublication --dry-run
-        shell: bash
-      - name: ./gradlew :interop-c:releaseAssets
-        id: task_0_1
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' && steps.task_0_0.outcome == 'success' }}
-        run: ./gradlew :interop-c:releaseAssets
-        shell: bash
-      - name: ./.github/scripts/check-npm-publications.sh
-        id: task_0_2
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' && steps.task_0_0.outcome == 'success' && steps.task_0_1.outcome == 'success' }}
-        run: ./.github/scripts/check-npm-publications.sh
-        shell: bash
-      - name: Report
-        if: "!cancelled()"
-        run: bash .github/scripts/report-task.sh
-        shell: bash
-        env:
-          TASK: publication.check
-          TASK_RESULT: ${{ steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' && steps.task_0_0.outcome == 'success' && steps.task_0_1.outcome == 'success' && steps.task_0_2.outcome == 'success' && 'success' || 'failed-or-skipped' }}
-      - name: Upload reports
-        if: "!cancelled()"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gha-gen-reports-publication.check
+          name: gha-gen-reports-browser.test
           path: ${{ runner.temp }}/gha-gen-reports
           if-no-files-found: ignore
           retention-days: 7
   test-lib-macos:
     name: Test · lib · macOS 26 · Java 21, Native
     runs-on: macos-26
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -248,6 +156,8 @@ jobs:
   test-lib-macos-java17:
     name: Test · lib · macOS 26 · Java 17
     runs-on: macos-26
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -285,6 +195,8 @@ jobs:
   test-lib-macos-java25:
     name: Test · lib · macOS 26 · Java 25
     runs-on: macos-26
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -322,6 +234,8 @@ jobs:
   test-lib-ubuntu:
     name: Test · lib · Ubuntu 26.04 · Java 21, JS on Node 22, 24, 26, Native
     runs-on: ubuntu-26.04
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -359,6 +273,8 @@ jobs:
   test-lib-ubuntu-java17:
     name: Test · lib · Ubuntu 26.04 · Java 17
     runs-on: ubuntu-26.04
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -396,6 +312,8 @@ jobs:
   test-lib-ubuntu-java25:
     name: Test · lib · Ubuntu 26.04 · Java 25
     runs-on: ubuntu-26.04
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -433,6 +351,8 @@ jobs:
   test-lib-windows:
     name: Test · lib · Windows 2025 · Java 21, Native
     runs-on: windows-2025
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -470,6 +390,8 @@ jobs:
   test-lib-windows-java17:
     name: Test · lib · Windows 2025 · Java 17
     runs-on: windows-2025
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -507,6 +429,8 @@ jobs:
   test-lib-windows-java25:
     name: Test · lib · Windows 2025 · Java 25
     runs-on: windows-2025
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -541,9 +465,117 @@ jobs:
           path: ${{ runner.temp }}/gha-gen-reports
           if-no-files-found: ignore
           retention-days: 7
+  test-minizinc:
+    name: Test · minizinc
+    runs-on: ubuntu-26.04
+    needs:
+      - build-lib
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup_0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - id: setup_1
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          add-job-summary: never
+      - name: Install the pinned MiniZinc multi-engine bundle
+        id: setup_2
+        run: ./.github/scripts/provision-minizinc.sh
+        shell: bash
+      - name: MINIZINC_EXECUTABLE=minizinc MINIZINC_ENGINES=gecode,chuffed,cp-sat,high …
+        id: task_0_0
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' }}
+        run: MINIZINC_EXECUTABLE=minizinc MINIZINC_ENGINES=gecode,chuffed,cp-sat,highs,cbc ./gradlew :solve-minizinc:jvmTest :solve-minizinc:jsNodeTest :solve-minizinc:linuxX64Test :interop-js:typescriptUsageTest --continue
+        shell: bash
+      - name: Report
+        if: "!cancelled()"
+        run: bash .github/scripts/report-task.sh
+        shell: bash
+        env:
+          TASK: minizinc.test
+          TASK_RESULT: ${{ steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' && steps.task_0_0.outcome == 'success' && 'success' || 'failed-or-skipped' }}
+      - name: Upload reports
+        if: "!cancelled()"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gha-gen-reports-minizinc.test
+          path: ${{ runner.temp }}/gha-gen-reports
+          if-no-files-found: ignore
+          retention-days: 7
+  test-publication:
+    name: Test · publication
+    runs-on: ubuntu-26.04
+    needs:
+      - build-lib
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup_0
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - id: setup_1
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          add-job-summary: never
+      - id: setup_2
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: ./gradlew publishAllPublicationsToGithubRepository publishAllPublication …
+        id: task_0_0
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' }}
+        run: ./gradlew publishAllPublicationsToGithubRepository publishAllPublicationsToProjectLocalRepository zipMavenCentralPortalPublication --dry-run
+        shell: bash
+      - name: ./gradlew :interop-c:releaseAssets
+        id: task_0_1
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' && steps.task_0_0.outcome == 'success' }}
+        run: ./gradlew :interop-c:releaseAssets
+        shell: bash
+      - name: ./.github/scripts/check-npm-publications.sh
+        id: task_0_2
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' && steps.task_0_0.outcome == 'success' && steps.task_0_1.outcome == 'success' }}
+        run: ./.github/scripts/check-npm-publications.sh
+        shell: bash
+      - name: Report
+        if: "!cancelled()"
+        run: bash .github/scripts/report-task.sh
+        shell: bash
+        env:
+          TASK: publication.test
+          TASK_RESULT: ${{ steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' && steps.task_0_0.outcome == 'success' && steps.task_0_1.outcome == 'success' && steps.task_0_2.outcome == 'success' && 'success' || 'failed-or-skipped' }}
+      - name: Upload reports
+        if: "!cancelled()"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gha-gen-reports-publication.test
+          path: ${{ runner.temp }}/gha-gen-reports
+          if-no-files-found: ignore
+          retention-days: 7
   docs:
     name: Docs
     runs-on: ubuntu-26.04
+    needs:
+      - build-lib
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: read
@@ -559,6 +591,8 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          add-job-summary: never
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
@@ -582,9 +616,7 @@ jobs:
     runs-on: ubuntu-26.04
     needs:
       - build-lib
-      - check-browser
-      - check-minizinc
-      - check-publication
+      - test-browser
       - test-lib-macos
       - test-lib-macos-java17
       - test-lib-macos-java25
@@ -594,6 +626,8 @@ jobs:
       - test-lib-windows
       - test-lib-windows-java17
       - test-lib-windows-java25
+      - test-minizinc
+      - test-publication
       - docs
     if: ${{ always() }}
     permissions:
@@ -618,8 +652,8 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           REPORTS: ${{ runner.temp }}/gha-gen-reports
-          TASKS: '{"lib.build":["build-lib","Build","lib",""],"browser.check":["check-browser","Check","browser",""],"minizinc.check":["check-minizinc","Check","minizinc",""],"publication.check":["check-publication","Check","publication",""],"lib.test.macos.java21":["test-lib-macos","Test","lib · macOS 26","Java 21"],"lib.test.macos.native":["test-lib-macos","Test","lib · macOS 26","Native"],"lib.test.macos.java17":["test-lib-macos-java17","Test","lib · macOS 26","Java 17"],"lib.test.macos.java25":["test-lib-macos-java25","Test","lib · macOS 26","Java 25"],"lib.test.ubuntu.java21":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 21"],"lib.test.ubuntu.js22":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 22"],"lib.test.ubuntu.js24":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 24"],"lib.test.ubuntu.js26":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 26"],"lib.test.ubuntu.native":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Native"],"lib.test.ubuntu.java17":["test-lib-ubuntu-java17","Test","lib · Ubuntu 26.04","Java 17"],"lib.test.ubuntu.java25":["test-lib-ubuntu-java25","Test","lib · Ubuntu 26.04","Java 25"],"lib.test.windows.java21":["test-lib-windows","Test","lib · Windows 2025","Java 21"],"lib.test.windows.native":["test-lib-windows","Test","lib · Windows 2025","Native"],"lib.test.windows.java17":["test-lib-windows-java17","Test","lib · Windows 2025","Java 17"],"lib.test.windows.java25":["test-lib-windows-java25","Test","lib · Windows 2025","Java 25"]}'
-          JOBS: '{"build-lib":"Build · lib (with checks)","check-browser":"Check · browser","check-minizinc":"Check · minizinc","check-publication":"Check · publication","test-lib-macos":"Test · lib · macOS 26 · Java 21, Native","test-lib-macos-java17":"Test · lib · macOS 26 · Java 17","test-lib-macos-java25":"Test · lib · macOS 26 · Java 25","test-lib-ubuntu":"Test · lib · Ubuntu 26.04 · Java 21, JS on Node 22, 24, 26, Native","test-lib-ubuntu-java17":"Test · lib · Ubuntu 26.04 · Java 17","test-lib-ubuntu-java25":"Test · lib · Ubuntu 26.04 · Java 25","test-lib-windows":"Test · lib · Windows 2025 · Java 21, Native","test-lib-windows-java17":"Test · lib · Windows 2025 · Java 17","test-lib-windows-java25":"Test · lib · Windows 2025 · Java 25","docs":"Docs"}'
+          TASKS: '{"lib.build":["build-lib","Build","lib",""],"browser.test":["test-browser","Test","browser",""],"lib.test.macos.java21":["test-lib-macos","Test","lib · macOS 26","Java 21"],"lib.test.macos.native":["test-lib-macos","Test","lib · macOS 26","Native"],"lib.test.macos.java17":["test-lib-macos-java17","Test","lib · macOS 26","Java 17"],"lib.test.macos.java25":["test-lib-macos-java25","Test","lib · macOS 26","Java 25"],"lib.test.ubuntu.java21":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 21"],"lib.test.ubuntu.js22":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 22"],"lib.test.ubuntu.js24":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 24"],"lib.test.ubuntu.js26":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 26"],"lib.test.ubuntu.native":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Native"],"lib.test.ubuntu.java17":["test-lib-ubuntu-java17","Test","lib · Ubuntu 26.04","Java 17"],"lib.test.ubuntu.java25":["test-lib-ubuntu-java25","Test","lib · Ubuntu 26.04","Java 25"],"lib.test.windows.java21":["test-lib-windows","Test","lib · Windows 2025","Java 21"],"lib.test.windows.native":["test-lib-windows","Test","lib · Windows 2025","Native"],"lib.test.windows.java17":["test-lib-windows-java17","Test","lib · Windows 2025","Java 17"],"lib.test.windows.java25":["test-lib-windows-java25","Test","lib · Windows 2025","Java 25"],"minizinc.test":["test-minizinc","Test","minizinc",""],"publication.test":["test-publication","Test","publication",""]}'
+          JOBS: '{"build-lib":"Build · lib (with checks)","test-browser":"Test · browser","test-lib-macos":"Test · lib · macOS 26 · Java 21, Native","test-lib-macos-java17":"Test · lib · macOS 26 · Java 17","test-lib-macos-java25":"Test · lib · macOS 26 · Java 25","test-lib-ubuntu":"Test · lib · Ubuntu 26.04 · Java 21, JS on Node 22, 24, 26, Native","test-lib-ubuntu-java17":"Test · lib · Ubuntu 26.04 · Java 17","test-lib-ubuntu-java25":"Test · lib · Ubuntu 26.04 · Java 25","test-lib-windows":"Test · lib · Windows 2025 · Java 21, Native","test-lib-windows-java17":"Test · lib · Windows 2025 · Java 17","test-lib-windows-java25":"Test · lib · Windows 2025 · Java 25","test-minizinc":"Test · minizinc","test-publication":"Test · publication","docs":"Docs"}'
           TEAM: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
   release:
     name: Release

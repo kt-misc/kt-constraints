@@ -11,7 +11,7 @@ if [ "${EXPECTED_FAILURE:-}" = true ]; then
   fi
   shown="$result"
 fi
-printf '%s | %s\n' "$TASK" "$shown" >> "$GITHUB_STEP_SUMMARY"
+echo "$TASK: $shown"
 if [ -n "${JUNIT:-}" ]; then
   paths=()
   while IFS= read -r p; do [ -n "$p" ] && paths+=(-o -path "$p"); done <<< "$JUNIT"

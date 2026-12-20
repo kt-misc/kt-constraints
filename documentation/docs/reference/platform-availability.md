@@ -57,12 +57,12 @@ Both run the shared `storeContract` inside the suites listed below (`ChocoSpec`,
 - **JVM** (Ubuntu, macOS arm64 and Windows, each on JDK 17, 21 and 25): `./gradlew jvmTest`. The suites for
   the direct, OR-Tools and Java-facade routes are unconditional: an unavailable engine fails them. They are
   `Z3Spec`, `CpSatSpec`, `ChocoSpec`, `ScipSpec`, `HighsSpec` and `JavaUsageSpec`.
-- **MiniZinc CLI** (`Check · minizinc`: Ubuntu with the pinned MiniZinc 2.10.1 bundle). It runs the JVM five-engine
+- **MiniZinc CLI** (`Test · minizinc`: Ubuntu with the pinned MiniZinc 2.10.1 bundle). It runs the JVM five-engine
   suites, the Kotlin/JS Node CLI suite, and the TypeScript checks against the CLI route. These suites only run when
   `MINIZINC_EXECUTABLE` is set, which is why the other jobs prove nothing about MiniZinc.
 - **Node** (Ubuntu, Node 22, 24 and 26): `./gradlew jsTest`. It runs `Z3JsSpec` and the TypeScript checks
   (`interop-js/src/test/typescript`), type-checked by `tsc` and executed against the packaged library.
-- **Chromium** (`Check · browser`: Ubuntu, Google Chrome headless). It runs the Chuffed and Z3 Wasm Kotest
+- **Chromium** (`Test · browser`: Ubuntu, Google Chrome headless). It runs the Chuffed and Z3 Wasm Kotest
   suites through Karma and the bundled TypeScript checks, served with cross-origin isolation.
 - **Native** (`linuxX64` on Ubuntu, `macosArm64` on macOS, `mingwX64` on Windows). The Z3 C API
   suite loads the Z3 library that CI extracts from the pinned `z3-turnkey`. The build fails unless the suite
