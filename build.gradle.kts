@@ -195,8 +195,9 @@ subprojects {
     tasks.matching { it.name == "check" }.configureEach { dependsOn(verifyTestImports) }
 }
 
-// compileAll compiles every main and test source set of a module, on every target the host can build:
-// the CI Build stage runs it, so test code that no longer compiles stops a push before any test runs.
+// compileAll compiles every main and test source set of a module, on every target the host can build, and
+// type-checks the TypeScript usage tests: the CI Build stage runs it, so test code that no longer compiles stops a
+// push before any test runs.
 subprojects {
     val compileAll =
         tasks.register("compileAll") {
@@ -209,12 +210,13 @@ subprojects {
                 it !is org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink
             },
             tasks.withType<JavaCompile>(),
+            tasks.matching { it.name == "typecheckTypescriptUsage" },
         )
     }
 }
 
 // The JVM tests also run on the other LTS JDKs, through Temurin toolchains that foojay provisions: CI runs
-// jvmTestJdk17 and jvmTestJdk25 next to jvmTest (multiplatform modules) and test (JVM-only ones), on one runner per OS.
+// jvmTestJdk17 and jvmTestJdk25 next to jvmTest (which kt-mpp also defines in JVM-only modules), on one runner per OS.
 val otherTestJdks = listOf(17, 25)
 subprojects {
     fun registerOtherJdkTests(base: String) =

@@ -17,9 +17,6 @@
       "datasourceTemplate": "github-tags"
     }
   ],
-  "schedule": [
-    "before 8am on monday"
-  ],
   "packageRules": [
     {
       "matchPackageNames": [

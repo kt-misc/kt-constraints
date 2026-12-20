@@ -13,11 +13,10 @@ components:
   lib:
     profile: kotlin-mpp
     options:
-      os: [ubuntu-latest, macos-latest, windows-latest]
-      # Build: compilation of every main and test source set the host can build (compileAll, see build.gradle.kts),
-      # the TypeScript usage checks and static checks. The tests run in the Test jobs, which start only if Build passes.
+      # Build: compilation of every main and test source set the host can build (compileAll, see build.gradle.kts)
+      # and static checks. The tests run in the Test jobs, which start only if Build passes.
       tasks:
-        build: [compileAll, typecheckTypescriptUsage]
+        build: [compileAll]
         check: []
         lint: [ktlintCheck, detektAll, verifyTestImports]
       # Every supported LTS line from 17 up, all on one runner per OS: Gradle runs on JDK 21 and the other JDKs
@@ -27,56 +26,18 @@ components:
         strategy: toolchains
         taskMap:
           'temurin:17': [jvmTestJdk17]
-          # Qualified: in multiplatform modules, test is a lifecycle task that runs every target's tests.
-          'temurin:21': [jvmTest, ':interop-java:test', ':solve-choco:test', ':solve-cpsat:test']
+          'temurin:21': [jvmTest]
           'temurin:25': [jvmTestJdk25]
       js:
         os: [ubuntu-latest]
         versions: ['lts>=22']
         # kt-mpp selects the newest release of a Node line given as <major>-latest.
         nodePropertyValue: '{version}-latest'
+      # Every module with tests on the runner's Native target; the C consumer is not built for Windows.
       native:
-        ubuntu-latest:
-          - ':core:linuxX64Test'
-          - ':model:linuxX64Test'
-          - ':dsl:linuxX64Test'
-          - ':solve:linuxX64Test'
-          - ':solve-spi:linuxX64Test'
-          - ':test-solve:linuxX64Test'
-          - ':solve-kotlin:linuxX64Test'
-          - ':solve-minizinc:linuxX64Test'
-          - ':solve-z3:linuxX64Test'
-          - ':solve-linear:linuxX64Test'
-          - ':solve-highs:linuxX64Test'
-          - ':solve-auto:linuxX64Test'
-          - ':interop-c:nativeUsageTest'
-        macos-latest:
-          - ':core:macosArm64Test'
-          - ':model:macosArm64Test'
-          - ':dsl:macosArm64Test'
-          - ':solve:macosArm64Test'
-          - ':solve-spi:macosArm64Test'
-          - ':test-solve:macosArm64Test'
-          - ':solve-kotlin:macosArm64Test'
-          - ':solve-minizinc:macosArm64Test'
-          - ':solve-z3:macosArm64Test'
-          - ':solve-linear:macosArm64Test'
-          - ':solve-highs:macosArm64Test'
-          - ':solve-auto:macosArm64Test'
-          - ':interop-c:nativeUsageTest'
-        windows-latest:
-          - ':core:mingwX64Test'
-          - ':model:mingwX64Test'
-          - ':dsl:mingwX64Test'
-          - ':solve:mingwX64Test'
-          - ':solve-spi:mingwX64Test'
-          - ':test-solve:mingwX64Test'
-          - ':solve-kotlin:mingwX64Test'
-          - ':solve-minizinc:mingwX64Test'
-          - ':solve-z3:mingwX64Test'
-          - ':solve-linear:mingwX64Test'
-          - ':solve-highs:mingwX64Test'
-          - ':solve-auto:mingwX64Test'
+        ubuntu-latest: [linuxX64Test, nativeUsageTest]
+        macos-latest: [macosArm64Test, nativeUsageTest]
+        windows-latest: [mingwX64Test]
       # Native tests run the real HiGHS engine only when KT_CONSTRAINTS_HIGHS_LIBRARY names it (none on Windows).
       setup:
         - name: Provision the pinned HiGHS C library
@@ -188,7 +149,6 @@ release:
         gh release upload "$VERSION" interop-c/build/distributions/kt-constraints-c-*.zip --clobber
 renovate:
   extends: ['config:recommended']
-  schedule: ['before 8am on monday']
   packageRules:
     - matchPackageNames: [org.danilopianini:publish-on-central]
       enabled: false
