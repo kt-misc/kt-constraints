@@ -23,7 +23,7 @@ import kotlin.js.Promise
  * terminates the module's worker threads. Node is supported; browsers additionally need cross-origin isolation.
  */
 class Z3JsBackend private constructor(
-    private val api: dynamic,
+    internal val api: dynamic,
 ) : SolverBackend {
     private val solvers = mutableListOf<IncrementalConstraintSolver>()
     private var closed = false

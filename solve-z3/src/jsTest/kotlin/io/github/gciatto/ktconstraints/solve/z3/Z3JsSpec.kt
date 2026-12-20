@@ -48,6 +48,27 @@ class Z3JsSpec :
             val loaded = { backend ?: throw IllegalStateException("z3-solver did not load: $loadFailure", loadFailure) }
             afterSpec { backend?.close() }
 
+            // A z3-solver module never releases its Wasm memory, so a fresh one per load exhausted Windows after a few.
+            test("z3-js/loads-share-one-module") {
+                val first = Z3JsBackend.load()
+                val second = Z3JsBackend.load()
+                try {
+                    (first.api === second.api) shouldBe true
+                } finally {
+                    first.close()
+                }
+                second.createSolver().use { it.solve(pigeonhole(holes = 2)).status } shouldBe SolveStatus.INFEASIBLE
+                second.close()
+            }
+
+            test("z3-js/many-sequential-loads-keep-working") {
+                repeat(20) {
+                    Z3JsBackend.load().use { z3 ->
+                        z3.createSolver().use { it.solve(pigeonhole(holes = 2)).status } shouldBe SolveStatus.INFEASIBLE
+                    }
+                }
+            }
+
             include(solverContract(realObjectives = true) { loaded().createSolver() })
 
             include(linearProgrammingContract { loaded().createSolver() })
