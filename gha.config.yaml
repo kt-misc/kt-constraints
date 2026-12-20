@@ -29,7 +29,6 @@ components:
           'temurin:21': [jvmTest]
           'temurin:25': [jvmTestJdk25]
       js:
-        os: [ubuntu-latest]
         versions: ['lts>=22']
         # kt-mpp selects the newest release of a Node line given as <major>-latest.
         nodePropertyValue: '{version}-latest'
@@ -116,6 +115,7 @@ release:
     # Apple (iOS, macOS) klibs link only on macOS, so the Maven publications are built there.
     github-maven:
       type: command
+      url: https://github.com/kt-misc/kt-constraints/packages
       runner: macos-latest
       permissions: {packages: true}
       setup:
@@ -127,6 +127,7 @@ release:
         ./gradlew -PforceVersion="$VERSION" publishAllPublicationsToGithubRepository
     github-npm:
       type: command
+      url: https://github.com/kt-misc/kt-constraints/packages
       permissions: {packages: true}
       setup:
         - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -138,6 +139,7 @@ release:
     # The C shared library zips (Linux, macOS, Windows) are built at the tag on macOS, the only host that links all three.
     c-library:
       type: command
+      url: https://github.com/kt-misc/kt-constraints/releases/tag/{tag}
       runner: macos-latest
       permissions: {contents: true}
       setup:

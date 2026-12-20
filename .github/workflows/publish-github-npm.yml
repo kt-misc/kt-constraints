@@ -21,7 +21,9 @@ jobs:
     permissions:
       contents: read
       packages: write
-    environment: github-npm
+    environment:
+      name: github-npm
+      url: https://github.com/kt-misc/kt-constraints/packages
     concurrency:
       group: publish-github-npm-${{ inputs.tag }}
       cancel-in-progress: false

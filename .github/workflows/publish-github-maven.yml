@@ -21,7 +21,9 @@ jobs:
     permissions:
       contents: read
       packages: write
-    environment: github-maven
+    environment:
+      name: github-maven
+      url: https://github.com/kt-misc/kt-constraints/packages
     concurrency:
       group: publish-github-maven-${{ inputs.tag }}
       cancel-in-progress: false

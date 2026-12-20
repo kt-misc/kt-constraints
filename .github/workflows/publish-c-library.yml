@@ -20,7 +20,9 @@ jobs:
     runs-on: macos-26
     permissions:
       contents: write
-    environment: c-library
+    environment:
+      name: c-library
+      url: https://github.com/kt-misc/kt-constraints/releases/tag/${{ inputs.tag }}
     concurrency:
       group: publish-c-library-${{ inputs.tag }}
       cancel-in-progress: false

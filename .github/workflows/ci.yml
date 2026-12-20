@@ -115,7 +115,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   test-lib-macos:
-    name: Test · lib · macOS 26 · Java 17, 21, 25, Native
+    name: Test · lib · macOS 26 · Java 17, 21, 25, JS on Node 22, 24, 26, Native
     runs-on: macos-26
     needs:
       - build-lib
@@ -142,7 +142,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: status=0; TASK='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.macos.java21' PREVIOUS='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.macos.java25' PREVIOUS='lib.test.macos.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.macos.native' PREVIOUS='lib.test.macos.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew macosArm64Test nativeUsageTest --parallel --continue' || status=1; exit "$status"
+          check-command: status=0; TASK='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.macos.java21' PREVIOUS='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.macos.java25' PREVIOUS='lib.test.macos.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.macos.js22' PREVIOUS='lib.test.macos.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=22-latest' || status=1; TASK='lib.test.macos.js24' PREVIOUS='lib.test.macos.js22' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=24-latest' || status=1; TASK='lib.test.macos.js26' PREVIOUS='lib.test.macos.js24' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=26-latest' || status=1; TASK='lib.test.macos.native' PREVIOUS='lib.test.macos.js26' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew macosArm64Test nativeUsageTest --parallel --continue' || status=1; exit "$status"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   test-lib-windows:
-    name: Test · lib · Windows 2025 · Java 17, 21, 25, Native
+    name: Test · lib · Windows 2025 · Java 17, 21, 25, JS on Node 22, 24, 26, Native
     runs-on: windows-2025
     needs:
       - build-lib
@@ -220,7 +220,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: status=0; TASK='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.windows.java21' PREVIOUS='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.windows.java25' PREVIOUS='lib.test.windows.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.windows.native' PREVIOUS='lib.test.windows.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew mingwX64Test --parallel --continue' || status=1; exit "$status"
+          check-command: status=0; TASK='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.windows.java21' PREVIOUS='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.windows.java25' PREVIOUS='lib.test.windows.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.windows.js22' PREVIOUS='lib.test.windows.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=22-latest' || status=1; TASK='lib.test.windows.js24' PREVIOUS='lib.test.windows.js22' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=24-latest' || status=1; TASK='lib.test.windows.js26' PREVIOUS='lib.test.windows.js24' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=26-latest' || status=1; TASK='lib.test.windows.native' PREVIOUS='lib.test.windows.js26' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew mingwX64Test --parallel --continue' || status=1; exit "$status"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -412,8 +412,8 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           REPORTS: ${{ runner.temp }}/gha-gen-reports
-          TASKS: '{"lib.build":["build-lib","Build","lib",""],"browser.test":["test-browser","Test","browser",""],"lib.test.macos.java17":["test-lib-macos","Test","lib · macOS 26","Java 17"],"lib.test.macos.java21":["test-lib-macos","Test","lib · macOS 26","Java 21"],"lib.test.macos.java25":["test-lib-macos","Test","lib · macOS 26","Java 25"],"lib.test.macos.native":["test-lib-macos","Test","lib · macOS 26","Native"],"lib.test.ubuntu.java17":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 17"],"lib.test.ubuntu.java21":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 21"],"lib.test.ubuntu.java25":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 25"],"lib.test.ubuntu.js22":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 22"],"lib.test.ubuntu.js24":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 24"],"lib.test.ubuntu.js26":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 26"],"lib.test.ubuntu.native":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Native"],"lib.test.windows.java17":["test-lib-windows","Test","lib · Windows 2025","Java 17"],"lib.test.windows.java21":["test-lib-windows","Test","lib · Windows 2025","Java 21"],"lib.test.windows.java25":["test-lib-windows","Test","lib · Windows 2025","Java 25"],"lib.test.windows.native":["test-lib-windows","Test","lib · Windows 2025","Native"],"minizinc.test":["test-minizinc","Test","minizinc",""],"publication.test":["test-publication","Test","publication",""]}'
-          JOBS: '{"build-lib":"Build","test-browser":"Test · browser","test-lib-macos":"Test · lib · macOS 26 · Java 17, 21, 25, Native","test-lib-ubuntu":"Test · lib · Ubuntu 26.04 · Java 17, 21, 25, JS on Node 22, 24, 26, Native","test-lib-windows":"Test · lib · Windows 2025 · Java 17, 21, 25, Native","test-minizinc":"Test · minizinc","test-publication":"Test · publication","docs":"Docs"}'
+          TASKS: '{"lib.build":["build-lib","Build","lib",""],"browser.test":["test-browser","Test","browser",""],"lib.test.macos.java17":["test-lib-macos","Test","lib · macOS 26","Java 17"],"lib.test.macos.java21":["test-lib-macos","Test","lib · macOS 26","Java 21"],"lib.test.macos.java25":["test-lib-macos","Test","lib · macOS 26","Java 25"],"lib.test.macos.js22":["test-lib-macos","Test","lib · macOS 26","JS on Node 22"],"lib.test.macos.js24":["test-lib-macos","Test","lib · macOS 26","JS on Node 24"],"lib.test.macos.js26":["test-lib-macos","Test","lib · macOS 26","JS on Node 26"],"lib.test.macos.native":["test-lib-macos","Test","lib · macOS 26","Native"],"lib.test.ubuntu.java17":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 17"],"lib.test.ubuntu.java21":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 21"],"lib.test.ubuntu.java25":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Java 25"],"lib.test.ubuntu.js22":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 22"],"lib.test.ubuntu.js24":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 24"],"lib.test.ubuntu.js26":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","JS on Node 26"],"lib.test.ubuntu.native":["test-lib-ubuntu","Test","lib · Ubuntu 26.04","Native"],"lib.test.windows.java17":["test-lib-windows","Test","lib · Windows 2025","Java 17"],"lib.test.windows.java21":["test-lib-windows","Test","lib · Windows 2025","Java 21"],"lib.test.windows.java25":["test-lib-windows","Test","lib · Windows 2025","Java 25"],"lib.test.windows.js22":["test-lib-windows","Test","lib · Windows 2025","JS on Node 22"],"lib.test.windows.js24":["test-lib-windows","Test","lib · Windows 2025","JS on Node 24"],"lib.test.windows.js26":["test-lib-windows","Test","lib · Windows 2025","JS on Node 26"],"lib.test.windows.native":["test-lib-windows","Test","lib · Windows 2025","Native"],"minizinc.test":["test-minizinc","Test","minizinc",""],"publication.test":["test-publication","Test","publication",""]}'
+          JOBS: '{"build-lib":"Build","test-browser":"Test · browser","test-lib-macos":"Test · lib · macOS 26 · Java 17, 21, 25, JS on Node 22, 24, 26, Native","test-lib-ubuntu":"Test · lib · Ubuntu 26.04 · Java 17, 21, 25, JS on Node 22, 24, 26, Native","test-lib-windows":"Test · lib · Windows 2025 · Java 17, 21, 25, JS on Node 22, 24, 26, Native","test-minizinc":"Test · minizinc","test-publication":"Test · publication","docs":"Docs"}'
           TEAM: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
   release:
     name: Release
@@ -456,12 +456,15 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    environment: github-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     concurrency:
       group: pages
       cancel-in-progress: false
     steps:
       - name: Deploy site
+        id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
   publish-github-maven:
     name: Publish · github-maven
