@@ -195,6 +195,54 @@ subprojects {
     tasks.matching { it.name == "check" }.configureEach { dependsOn(verifyTestImports) }
 }
 
+// compileAll compiles every main and test source set of a module, on every target the host can build:
+// the CI Build stage runs it, so test code that no longer compiles stops a push before any test runs.
+subprojects {
+    val compileAll =
+        tasks.register("compileAll") {
+            group = "build"
+            description = "Compiles all main and test sources of every target the host can build"
+        }
+    compileAll.configure {
+        dependsOn(
+            tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().matching {
+                it !is org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrLink
+            },
+            tasks.withType<JavaCompile>(),
+        )
+    }
+}
+
+// The JVM tests also run on the other LTS JDKs, through Temurin toolchains that foojay provisions: CI runs
+// jvmTestJdk17 and jvmTestJdk25 next to jvmTest (multiplatform modules) and test (JVM-only ones), on one runner per OS.
+val otherTestJdks = listOf(17, 25)
+subprojects {
+    fun registerOtherJdkTests(base: String) =
+        afterEvaluate {
+            if (base !in tasks.names) return@afterEvaluate
+            otherTestJdks.forEach { version ->
+                tasks.register<Test>("jvmTestJdk$version") {
+                    group = "verification"
+                    description = "Runs the $base suites on JDK $version"
+                    val tests = tasks.named<Test>(base).get()
+                    testClassesDirs = tests.testClassesDirs
+                    classpath = tests.classpath
+                    systemProperties(tests.systemProperties)
+                    useJUnitPlatform()
+                    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                    javaLauncher.set(
+                        project.extensions.getByType<JavaToolchainService>().launcherFor {
+                            languageVersion.set(JavaLanguageVersion.of(version))
+                            vendor.set(JvmVendorSpec.ADOPTIUM)
+                        },
+                    )
+                }
+            }
+        }
+    plugins.withId("org.jetbrains.kotlin.multiplatform") { registerOtherJdkTests("jvmTest") }
+    plugins.withId("org.jetbrains.kotlin.jvm") { registerOtherJdkTests("test") }
+}
+
 // Kover is JVM-centric; aggregate production modules, exclude test utilities and documentation.
 subprojects {
     if (name !in nonPublished) {
