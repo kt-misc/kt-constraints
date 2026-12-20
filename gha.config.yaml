@@ -6,6 +6,9 @@ schemaVersion: 1
 name: CI/CD
 branches:
   stable: [master]
+execution:
+  # Suites of one OS that share a Gradle JVM run on one runner (JVM 21, JS and Native); JDK 17 keeps its own.
+  strategy: compact
 components:
   lib:
     profile: kotlin-mpp
@@ -14,13 +17,14 @@ components:
       tasks:
         lint: [ktlintCheck, detektAll]
         check: [check, koverXmlReport]
+      # Every supported LTS line from the minimum up; new lines join on regeneration.
       java:
-        versions: ['17', '21']
+        versions: ['lts>=17']
       js:
         os: [ubuntu-latest]
-        versions: ['22']
-        # kt-mpp reads nodeVersion itself: keep its default Node rather than pass the suite's label.
-        nodeProperty: ciNodeVersion
+        versions: ['lts>=22']
+        # kt-mpp selects the newest release of a Node line given as <major>-latest.
+        nodePropertyValue: '{version}-latest'
       native:
         ubuntu-latest:
           - ':core:linuxX64Test'

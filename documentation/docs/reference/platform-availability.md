@@ -1,6 +1,6 @@
 # Backend availability by platform
 
-Each ✅ below records real-engine test coverage described by the repository validation record or the CI jobs below. Requested runtime suites fail when their engine is missing or misbehaves. Every job is in `.github/workflows/test-extensively.yml`. — means no implementation for this platform; a blank cell means runtime coverage has not been established.
+Each ✅ below records real-engine test coverage described by the repository validation record or the CI jobs below. Requested runtime suites fail when their engine is missing or misbehaves. Every job is in `.github/workflows/ci.yml`, generated from `gha.config.yaml`; see [CI pipeline](ci-pipeline.md). — means no implementation for this platform; a blank cell means runtime coverage has not been established.
 
 | Route (`engine/route`)        | JVM Linux | JVM macOS arm64 | JVM Windows | Node | Chromium | Native Linux x64 | Native macOS arm64 | Native Windows x64 |
 |-------------------------------|:---------:|:---------------:|:-----------:|:----:|:--------:|:----------------:|:------------------:|:------------------:|
@@ -54,17 +54,17 @@ Both run the shared `storeContract` inside the suites listed below (`ChocoSpec`,
 
 ## Evidence
 
-- **JVM** (`test-jvm`: Ubuntu, macOS arm64 and Windows, each on JDK 17 and 21): `./gradlew jvmTest`. The suites for
+- **JVM** (Ubuntu, macOS arm64 and Windows, each on JDK 17, 21 and 25): `./gradlew jvmTest`. The suites for
   the direct, OR-Tools and Java-facade routes are unconditional: an unavailable engine fails them. They are
   `Z3Spec`, `CpSatSpec`, `ChocoSpec`, `ScipSpec`, `HighsSpec` and `JavaUsageSpec`.
-- **MiniZinc CLI** (`test-minizinc`: Ubuntu with the pinned MiniZinc 2.10.1 bundle). It runs the JVM five-engine
+- **MiniZinc CLI** (`Check · minizinc`: Ubuntu with the pinned MiniZinc 2.10.1 bundle). It runs the JVM five-engine
   suites, the Kotlin/JS Node CLI suite, and the TypeScript checks against the CLI route. These suites only run when
   `MINIZINC_EXECUTABLE` is set, which is why the other jobs prove nothing about MiniZinc.
-- **Node** (`test-js`: Ubuntu, Node 22): `./gradlew jsTest`. It runs `Z3JsSpec` and the TypeScript checks
+- **Node** (Ubuntu, Node 22, 24 and 26): `./gradlew jsTest`. It runs `Z3JsSpec` and the TypeScript checks
   (`interop-js/src/test/typescript`), type-checked by `tsc` and executed against the packaged library.
-- **Chromium** (`test-minizinc-browser`: Ubuntu, Google Chrome headless). It runs the Chuffed and Z3 Wasm Kotest
+- **Chromium** (`Check · browser`: Ubuntu, Google Chrome headless). It runs the Chuffed and Z3 Wasm Kotest
   suites through Karma and the bundled TypeScript checks, served with cross-origin isolation.
-- **Native** (`test-native`: `linuxX64` on Ubuntu, `macosArm64` on macOS, `mingwX64` on Windows). The Z3 C API
+- **Native** (`linuxX64` on Ubuntu, `macosArm64` on macOS, `mingwX64` on Windows). The Z3 C API
   suite loads the Z3 library that CI extracts from the pinned `z3-turnkey`. The build fails unless the suite
   actually ran, rather than only reporting the library as unavailable.
 
