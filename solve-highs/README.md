@@ -4,7 +4,7 @@ Direct HiGHS routes for LP, MILP and continuous convex QP, alongside the JVM's `
 
 | Route | Backend | Platform | Runtime |
 |---|---|---|---|
-| `highs/direct` | `HighsDirectBackend(libraryPath)` | JVM | JNA; `KT_CONSTRAINTS_HIGHS_LIBRARY`, else HiGHS bundled in the OR-Tools runtime jar |
+| `highs/direct` | `HighsDirectBackend(libraryPath)` | JVM | JNA; `KT_CONSTRAINTS_HIGHS_LIBRARY`, else HiGHS bundled in the OR-Tools runtime jar (always the bundled one on macOS) |
 | `highs/native` | `HighsNativeBackend(libraryPath)` | Kotlin/Native | HiGHS C library loaded at run time from `KT_CONSTRAINTS_HIGHS_LIBRARY`, else `libhighs.so`/`.dylib`/`.dll` on the loader path |
 | `highs/wasm` | `HighsJsBackend.load()` | JavaScript (Node and browsers) | the `highs` npm module (HiGHS compiled to WebAssembly) |
 

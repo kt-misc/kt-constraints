@@ -74,7 +74,9 @@ coverage. Provisioning is test setup, not an application installation step.
 On the JVM, `highs/direct` falls back to the HiGHS **1.12.0** that the pinned OR-Tools 9.15.6755 runtime bundles when
 `KT_CONSTRAINTS_HIGHS_LIBRARY` is unset; that version cannot interrupt a running QP. A configured library shares its
 `libhighs` soname with OR-Tools' copy, so the route first loads OR-Tools' native libraries, binding their HiGHS, and
-then opens its own library with local symbol scope; both versions then coexist in one process.
+then opens its own library with local symbol scope; both versions then coexist in one process on Linux and Windows.
+macOS merges C++ weak symbols across libraries even in local scope, so a second HiGHS would run parts of OR-Tools'
+version: there, `highs/direct` reports any library other than OR-Tools' bundled one as unavailable.
 
 Automatic defaults register `highs/direct` after `highs/or-tools` on JVM, and the Wasm and Native routes after
 Kotlin and before Z3 on their platforms. Benchmark orders then rank them per class: Native HiGHS leads Native LP and continuous QP, and `highs/direct` follows ojAlgo for JVM continuous QP. JS loading omits a module that

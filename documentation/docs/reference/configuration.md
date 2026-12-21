@@ -48,7 +48,7 @@ Execution preferences are separate from model constraints. A route may reject a 
 | Variable | Read by | Meaning |
 |---|---|---|
 | `KT_CONSTRAINTS_Z3_LIBRARY` | Native Z3 loader | Non-empty path to the Z3 shared library. Otherwise use `libz3.so` on Linux, `libz3.dll` on Windows, `libz3.dylib` on other configured desktop systems, through the platform loader path |
-| `KT_CONSTRAINTS_HIGHS_LIBRARY` | JVM and Native HiGHS C API loaders | Non-empty shared-library path; otherwise OR-Tools bundled HiGHS on JVM, or `libhighs.so`, `libhighs.dylib` or `libhighs.dll` via the Native platform loader |
+| `KT_CONSTRAINTS_HIGHS_LIBRARY` | JVM and Native HiGHS C API loaders | Non-empty shared-library path; otherwise OR-Tools bundled HiGHS on JVM, or `libhighs.so`, `libhighs.dylib` or `libhighs.dll` via the Native platform loader; on macOS the JVM route accepts only OR-Tools' bundled HiGHS |
 | `MINIZINC_EXECUTABLE` | JVM/Node `AutoBackend.load()` and runtime tests | Explicitly enables default MiniZinc registration and identifies the executable; constructing a backend directly uses its constructor argument |
 | `MINIZINC_ENGINES` | JVM integration suites | Comma-separated requested engines: `gecode,chuffed,cp-sat,highs,cbc`; requested engines must run successfully |
 | `MINIZINC_BROWSER_TEST` | MiniZinc browser test task | Presence enables real browser tests |
