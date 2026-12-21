@@ -246,6 +246,14 @@ subprojects {
     plugins.withId("org.jetbrains.kotlin.jvm") { registerOtherJdkTests("test") }
 }
 
+// On macOS, a HiGHS other than OR-Tools' own cannot share a JVM with it (see JvmHighsLibrary in :solve-highs), so JVM
+// tests use OR-Tools' bundled HiGHS there; Native tests keep KT_CONSTRAINTS_HIGHS_LIBRARY.
+if (System.getProperty("os.name").startsWith("Mac")) {
+    subprojects {
+        tasks.withType<Test>().configureEach { doFirst { environment("KT_CONSTRAINTS_HIGHS_LIBRARY", "ortools-bundled") } }
+    }
+}
+
 // Kover is JVM-centric; aggregate production modules, exclude test utilities and documentation.
 subprojects {
     if (name !in nonPublished) {
