@@ -1,5 +1,6 @@
 package io.github.gciatto.ktconstraints.solve.highs
 
+import com.sun.jna.Platform
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.NumericTolerance
 import io.github.gciatto.ktconstraints.solve.SolveOptions
@@ -25,13 +26,23 @@ class HighsDirectSpec :
             backend.availability().reason.isNullOrBlank() shouldBe false
         }
 
-        test("highs-direct/one-library-per-process") {
+        test("highs-direct/one-library-per-process").config(enabled = !Platform.isMac()) {
             HighsDirectBackend().availability().available shouldBe true
             HighsDirectBackend("/another/libhighs.so")
                 .availability()
                 .reason
                 .orEmpty()
                 .contains("one library per process") shouldBe true
+        }
+
+        // macOS merges C++ weak symbols across libraries, so a second HiGHS would run parts of OR-Tools' own.
+        test("highs-direct/macos-uses-only-the-highs-of-or-tools").config(enabled = Platform.isMac()) {
+            HighsDirectBackend().availability().available shouldBe true
+            HighsDirectBackend("/another/libhighs.dylib")
+                .availability()
+                .reason
+                .orEmpty()
+                .contains("beside OR-Tools") shouldBe true
         }
 
         test("highs-direct/real-models-need-a-tolerance") {
