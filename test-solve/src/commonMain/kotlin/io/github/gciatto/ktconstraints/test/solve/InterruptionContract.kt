@@ -99,20 +99,20 @@ fun interruptionContract(
  * proved it infeasible, so no route can end a running search by finding an answer: it must refute the instance,
  * which branching, cutting-plane, CP and clause-learning searches all take far longer than any budget here to do.
  */
-private val INFEASIBLE_MARKET_SPLIT =
+private val INFEASIBLE_MARKET_SPLIT: List<List<Int>> =
     listOf(
-        intArrayOf(47, 14, 86, 40, 86, 32, 12, 40, 1, 48, 9, 27, 42, 62, 77, 52, 45, 59, 58, 75,
-            6, 19, 47, 86, 61, 64, 99, 63, 89, 89, 89, 91, 7, 76, 31, 16, 3, 39, 55, 63),
-        intArrayOf(51, 82, 42, 64, 75, 45, 45, 90, 75, 11, 72, 72, 51, 45, 91, 87, 64, 80, 50, 5,
-            68, 55, 8, 84, 27, 25, 28, 84, 15, 79, 2, 95, 66, 88, 6, 14, 69, 50, 42, 76),
-        intArrayOf(75, 94, 27, 54, 83, 78, 97, 20, 6, 98, 29, 16, 29, 77, 42, 45, 77, 26, 67, 14,
-            75, 80, 21, 87, 91, 71, 47, 80, 4, 42, 48, 82, 26, 21, 77, 37, 74, 0, 60, 38),
-        intArrayOf(95, 24, 82, 8, 53, 12, 13, 50, 28, 74, 54, 32, 11, 36, 3, 36, 85, 34, 51, 54,
-            78, 35, 85, 31, 0, 41, 21, 97, 48, 57, 67, 46, 24, 87, 82, 75, 17, 63, 10, 2),
-        intArrayOf(3, 31, 25, 2, 81, 30, 38, 26, 49, 96, 92, 96, 42, 61, 71, 6, 21, 83, 98, 81,
-            87, 19, 66, 47, 83, 83, 69, 96, 34, 58, 45, 88, 67, 83, 46, 31, 56, 26, 36, 72),
-    )
-private val INFEASIBLE_MARKET_SPLIT_RHS = intArrayOf(1002, 1089, 1057, 900, 1112)
+        "47 14 86 40 86 32 12 40 1 48 9 27 42 62 77 52 45 59 58 75 " +
+            "6 19 47 86 61 64 99 63 89 89 89 91 7 76 31 16 3 39 55 63",
+        "51 82 42 64 75 45 45 90 75 11 72 72 51 45 91 87 64 80 50 5 " +
+            "68 55 8 84 27 25 28 84 15 79 2 95 66 88 6 14 69 50 42 76",
+        "75 94 27 54 83 78 97 20 6 98 29 16 29 77 42 45 77 26 67 14 " +
+            "75 80 21 87 91 71 47 80 4 42 48 82 26 21 77 37 74 0 60 38",
+        "95 24 82 8 53 12 13 50 28 74 54 32 11 36 3 36 85 34 51 54 " +
+            "78 35 85 31 0 41 21 97 48 57 67 46 24 87 82 75 17 63 10 2",
+        "3 31 25 2 81 30 38 26 49 96 92 96 42 61 71 6 21 83 98 81 " +
+            "87 19 66 47 83 83 69 96 34 58 45 88 67 83 46 31 56 26 36 72",
+    ).map { row -> row.split(' ').map(String::toInt) }
+private val INFEASIBLE_MARKET_SPLIT_RHS = listOf(1002, 1089, 1057, 900, 1112)
 
 internal fun interruptionModel(family: String = "integer"): ConstraintModel =
     ConstraintModel.of {
