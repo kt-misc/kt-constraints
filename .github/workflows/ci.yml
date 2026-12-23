@@ -35,7 +35,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: TASK='lib.build' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew compileAll ktlintCheck detektAll verifyTestImports --parallel --continue'
+          check-command: bash "$GITHUB_WORKSPACE/.github/scripts/build-lib-check.sh"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -73,17 +73,17 @@ jobs:
       - name: "MINIZINC_BROWSER_TEST=true CHROME_BIN=/usr/bin/google-chrome ./gradlew : …"
         id: task_0_0
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' }}
-        run: MINIZINC_BROWSER_TEST=true CHROME_BIN=/usr/bin/google-chrome ./gradlew :solve-minizinc:jsBrowserTest --continue
+        run: bash .github/scripts/test-browser-gradlew-solve-minizinc-js-browser-test.sh
         shell: bash
       - name: Z3_BROWSER_TEST=true CHROME_BIN=/usr/bin/google-chrome ./gradlew :solve- …
         id: task_0_1
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.task_0_0.outcome == 'success' }}
-        run: Z3_BROWSER_TEST=true CHROME_BIN=/usr/bin/google-chrome ./gradlew :solve-z3:jsBrowserTest --continue
+        run: bash .github/scripts/test-browser-gradlew-solve-z3-js-browser-test.sh
         shell: bash
       - name: INTEROP_BROWSER_TEST=true CHROME_BIN=/usr/bin/google-chrome ./gradlew :i …
         id: task_0_2
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.task_0_0.outcome == 'success' && steps.task_0_1.outcome == 'success' }}
-        run: INTEROP_BROWSER_TEST=true CHROME_BIN=/usr/bin/google-chrome ./gradlew :interop-js:typescriptBrowserUsageTest --continue
+        run: bash .github/scripts/test-browser-gradlew-interop-js-typescript-browser-usage.sh
         shell: bash
       - name: Upload browser-test-results
         id: task_0_3
@@ -142,7 +142,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: status=0; TASK='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.macos.java21' PREVIOUS='lib.test.macos.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.macos.java25' PREVIOUS='lib.test.macos.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.macos.js22' PREVIOUS='lib.test.macos.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=22-latest' || status=1; TASK='lib.test.macos.js24' PREVIOUS='lib.test.macos.js22' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=24-latest' || status=1; TASK='lib.test.macos.js26' PREVIOUS='lib.test.macos.js24' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=26-latest' || status=1; TASK='lib.test.macos.native' PREVIOUS='lib.test.macos.js26' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew macosArm64Test nativeUsageTest --parallel --continue' || status=1; exit "$status"
+          check-command: bash "$GITHUB_WORKSPACE/.github/scripts/test-lib-macos-check.sh"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -181,7 +181,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: status=0; TASK='lib.test.ubuntu.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.ubuntu.java21' PREVIOUS='lib.test.ubuntu.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.ubuntu.java25' PREVIOUS='lib.test.ubuntu.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.ubuntu.js22' PREVIOUS='lib.test.ubuntu.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=22-latest' || status=1; TASK='lib.test.ubuntu.js24' PREVIOUS='lib.test.ubuntu.js22' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=24-latest' || status=1; TASK='lib.test.ubuntu.js26' PREVIOUS='lib.test.ubuntu.js24' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=26-latest' || status=1; TASK='lib.test.ubuntu.native' PREVIOUS='lib.test.ubuntu.js26' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew linuxX64Test nativeUsageTest --parallel --continue' || status=1; exit "$status"
+          check-command: bash "$GITHUB_WORKSPACE/.github/scripts/test-lib-ubuntu-check.sh"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -220,7 +220,7 @@ jobs:
           retries-on-failure: 1
           enable-cache: true
           build-command: "true"
-          check-command: status=0; TASK='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk17 --parallel --continue' || status=1; TASK='lib.test.windows.java21' PREVIOUS='lib.test.windows.java17' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTest --parallel --continue' || status=1; TASK='lib.test.windows.java25' PREVIOUS='lib.test.windows.java21' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jvmTestJdk25 --parallel --continue' || status=1; TASK='lib.test.windows.js22' PREVIOUS='lib.test.windows.java25' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=22-latest' || status=1; TASK='lib.test.windows.js24' PREVIOUS='lib.test.windows.js22' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=24-latest' || status=1; TASK='lib.test.windows.js26' PREVIOUS='lib.test.windows.js24' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew jsTest --parallel --continue -PnodeVersion=26-latest' || status=1; TASK='lib.test.windows.native' PREVIOUS='lib.test.windows.js26' JUNIT='./*build/test-results/*.xml' ATTEMPTS='2' bash "$GITHUB_WORKSPACE/.github/scripts/gradle-task.sh" './gradlew mingwX64Test --parallel --continue' || status=1; exit "$status"
+          check-command: bash "$GITHUB_WORKSPACE/.github/scripts/test-lib-windows-check.sh"
           should-deploy: false
           should-run-codecov: false
       - name: Upload reports
@@ -262,7 +262,7 @@ jobs:
       - name: MINIZINC_EXECUTABLE=minizinc MINIZINC_ENGINES=gecode,chuffed,cp-sat,high …
         id: task_0_0
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' }}
-        run: MINIZINC_EXECUTABLE=minizinc MINIZINC_ENGINES=gecode,chuffed,cp-sat,highs,cbc ./gradlew :solve-minizinc:jvmTest :solve-minizinc:jsNodeTest :solve-minizinc:linuxX64Test :interop-js:typescriptUsageTest --continue
+        run: bash .github/scripts/test-minizinc-gradlew-solve-minizinc-jvm-test-solve-minizinc.sh
         shell: bash
       - name: Report
         if: "!cancelled()"
@@ -306,11 +306,11 @@ jobs:
       - id: setup_2
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
+          node-version: 22.24.0
       - name: ./gradlew publishAllPublicationsToGithubRepository publishAllPublication …
         id: task_0_0
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup_0.outcome == 'success' && steps.setup_1.outcome == 'success' && steps.setup_2.outcome == 'success' }}
-        run: ./gradlew publishAllPublicationsToGithubRepository publishAllPublicationsToProjectLocalRepository zipMavenCentralPortalPublication --dry-run
+        run: bash .github/scripts/test-publication-gradlew-publish-all-publications-to-github.sh
         shell: bash
       - name: ./gradlew :interop-c:releaseAssets
         id: task_0_1
@@ -361,7 +361,7 @@ jobs:
           add-job-summary: never
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          python-version: "3.12"
+          python-version: 3.12.16
       - run: pip install mkdocs-material
       - name: Build documentation
         run: ./gradlew :documentation:assembleSite
@@ -439,10 +439,10 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "26"
+          node-version: 26.15.1
       - name: Create the release with semantic-release
         id: release
-        run: npx --yes --package semantic-release@26.0.3 --package @semantic-release/changelog@8.0.0 --package @semantic-release/exec@8.0.1 --package @semantic-release/git@12.0.0 --package conventional-changelog-conventionalcommits@9.3.1 semantic-release
+        run: bash .github/scripts/release-create-the-release-with-semantic-release.sh
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}

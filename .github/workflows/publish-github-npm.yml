@@ -48,9 +48,9 @@ jobs:
           add-job-summary: never
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "22"
+          node-version: 22.24.0
       - name: Publish
-        run: GITHUB_PACKAGES_TOKEN="$GITHUB_TOKEN" ./scripts/publish-npm.sh -PforceVersion="$VERSION" github
+        run: bash .github/scripts/publish-github-npm.sh
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}

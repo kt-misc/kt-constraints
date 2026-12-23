@@ -46,7 +46,7 @@ jobs:
         with:
           add-job-summary: never
       - name: Publish
-        run: ./gradlew -PforceVersion="$VERSION" :interop-c:releaseAssets && gh release upload "$VERSION" interop-c/build/distributions/kt-constraints-c-*.zip --clobber
+        run: bash .github/scripts/publish-c-library.sh
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -47,7 +47,7 @@ jobs:
         with:
           add-job-summary: never
       - name: Publish
-        run: ORG_GRADLE_PROJECT_otherMavenUsername="$GITHUB_ACTOR" ORG_GRADLE_PROJECT_otherMavenPassword="$GITHUB_TOKEN" ./gradlew -PforceVersion="$VERSION" publishAllPublicationsToGithubRepository
+        run: bash .github/scripts/publish-github-maven.sh
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
