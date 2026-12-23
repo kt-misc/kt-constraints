@@ -189,6 +189,25 @@
       "enabled": true
     },
     {
+      "matchManagers": [
+        "github-actions",
+        "gradle-wrapper",
+        "custom.regex"
+      ],
+      "automerge": true,
+      "platformAutomerge": false
+    },
+    {
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchDepTypes": [
+        "plugin"
+      ],
+      "automerge": true,
+      "platformAutomerge": false
+    },
+    {
       "matchPackageNames": [
         "org.danilopianini:publish-on-central"
       ],

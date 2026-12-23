@@ -152,6 +152,16 @@ release:
 renovate:
   extends: ['config:recommended']
   packageRules:
+    # Build tooling merges itself once every check passes; libraries (fix(deps), which releases) stay manual.
+    # Renovate merges, not GitHub auto-merge: master has no required checks, since a required check would
+    # also reject semantic-release's release commit.
+    - matchManagers: [github-actions, gradle-wrapper, custom.regex]
+      automerge: true
+      platformAutomerge: false
+    - matchManagers: [gradle]
+      matchDepTypes: [plugin]
+      automerge: true
+      platformAutomerge: false
     - matchPackageNames: [org.danilopianini:publish-on-central]
       enabled: false
       description: Pinned at 9.2.4 for the Gradle coroutines clash, consistent with kt-math and 2p-kt.
