@@ -141,12 +141,20 @@ A real objective with logic or globals is rejected by linear lowering. For optim
 `metadata.statistics["technique"]` reports `branch-and-bound` or `sat`.
 
 Inspect `SolverRegistry.rank`'s `features`, `rejections`, `diagnosis` and `unmetCapabilities` to understand eligibility.
-No bundled route supports nonlinear real objectives; diagnostics name `NONLINEAR_REAL_OBJECTIVES` when needed.
-The built-in real expression language itself has no product of real variables. See [selection](../explanation/backends/selection.md)
+Real expressions can multiply variables (`x * y`, `x.square()`), and `kotlin/direct` optimizes convex quadratic objectives over
+linear relations on reals exactly (HiGHS too, under explicit `numericTolerance`). Direct calls to all three Z3 routes
+also translate quadratic expressions, but their nonlinear optimization is incomplete: they can return `UNKNOWN`,
+or an exactly checked incumbent without an optimum proof. They do not advertise the quadratic capabilities,
+so automatic selection skips them for QP/MIQP. Algebraic irrational witnesses also return `UNKNOWN`, since
+assignments represent reals as exact rationals. See [Z3's limits](../explanation/backends/z3.md).
+A quadratic objective over linear relations needs `CONVEX_QP`, `CONVEX_MIQP`, `NONCONVEX_QP` or `NONCONVEX_MIQP`,
+depending on its exact convexity and on integer variables, and any other non-linear real objective needs
+`NONLINEAR_REAL_OBJECTIVES`; diagnostics name the missing capability. See [selection](../explanation/backends/selection.md)
 and [techniques and internal certificates](../explanation/pure-kotlin-solver.md#choosing-the-technique).
 Kotlin checks exact primal/dual evidence, Farkas refutations and unbounded rays internally; `SolveResult` does not
 export certificates. MILP proof also depends on branch-and-bound search. Z3 confirms attained optima and
-unattained bounds with plain solver checks; unboundedness uses its optimizer's claim.
+unattained bounds with plain solver checks; linear unboundedness uses its optimizer's claim. Nonlinear
+unboundedness claims remain unconfirmed and yield `UNKNOWN` or a previously validated `FEASIBLE` incumbent.
 
 ## 5. Opt into floating-point LP/MILP
 

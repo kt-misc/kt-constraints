@@ -29,6 +29,7 @@ Execution preferences are separate from model constraints. A route may reject a 
 | `MiniZincBackend(engine, executable = "minizinc")` | Explicit engine configuration and executable path/name |
 | `MiniZincJsBackend.loadNode(executable = "minizinc")` | Installed Gecode CLI |
 | `MiniZincJsBackend.loadBrowser(workerURL, wasmURL, dataURL)` | Explicit absolute URLs of MiniZinc browser assets; Chuffed |
+| `HighsDirectBackend(libraryPath = ...)` | JVM C API through JNA; default from `KT_CONSTRAINTS_HIGHS_LIBRARY`, else the HiGHS bundled in the OR-Tools runtime jar |
 | `HighsNativeBackend(libraryPath = ...)` | Runtime-loaded HiGHS C API; default from `KT_CONSTRAINTS_HIGHS_LIBRARY` or platform loader path |
 | `HighsJsBackend.load()` | Asynchronously loads the `highs` Wasm module; solves occupy the JS thread until completion or engine time limit |
 | `Z3NativeBackend(libraryPath = ...)` | Library path defaults to the environment/loader rule below |
@@ -36,7 +37,7 @@ Execution preferences are separate from model constraints. A route may reject a 
 
 `ChocoSearch` values: `DOM_OVER_WDEG`, `DOM_OVER_WDEG_REF`, `ACTIVITY_BASED`, `CONFLICT_HISTORY`, `FAILURE_RATE`, `FAILURE_LENGTH`, `MIN_DOMAIN_LOWER_BOUND`, `MIN_DOMAIN_UPPER_BOUND`, `INPUT_ORDER_LOWER_BOUND`, `INPUT_ORDER_UPPER_BOUND`.
 
-`KotlinConfiguration` defaults: `maxBitWidth = 16_384`, `maxVariables = 1_000_000`, `maxClauses = 4_000_000`, `workLimit = null`. Size limits must be positive; a work limit may be zero. Work spans compilation and arithmetic checks as well as search. These are not a total-memory guarantee.
+`KotlinConfiguration` defaults: `maxBitWidth = 16_384`, `maxVariables = 1_000_000`, `maxClauses = 4_000_000`, `workLimit = null`, `workers = 1`. The worker count must be at least one. Larger counts run isolated LP/MILP and MIQP branch-and-bound workers on `Dispatchers.Default`, with cooperative interleaving on JavaScript. One worker preserves deterministic search and counters; parallel schedules and node counts may vary. Statistics include `nodes` (total across workers) and `workers`. Size limits must be positive; a work limit may be zero. Work spans compilation and arithmetic checks as well as search. These are not a total-memory guarantee.
 
 `MiniZincOptions.arguments(engine)` returns driver flags: seed `-r` (omitted for CBC), threads `-p`, and free search `-f`, which lets the engine ignore search annotations. Defaults produce no tuning flags.
 
@@ -47,7 +48,7 @@ Execution preferences are separate from model constraints. A route may reject a 
 | Variable | Read by | Meaning |
 |---|---|---|
 | `KT_CONSTRAINTS_Z3_LIBRARY` | Native Z3 loader | Non-empty path to the Z3 shared library. Otherwise use `libz3.so` on Linux, `libz3.dll` on Windows, `libz3.dylib` on other configured desktop systems, through the platform loader path |
-| `KT_CONSTRAINTS_HIGHS_LIBRARY` | Native HiGHS loader | Non-empty shared-library path; otherwise `libhighs.so`, `libhighs.dylib` or `libhighs.dll` via the platform loader |
+| `KT_CONSTRAINTS_HIGHS_LIBRARY` | JVM and Native HiGHS C API loaders | Non-empty shared-library path; otherwise OR-Tools bundled HiGHS on JVM, or `libhighs.so`, `libhighs.dylib` or `libhighs.dll` via the Native platform loader; on macOS the JVM route accepts only OR-Tools' bundled HiGHS |
 | `MINIZINC_EXECUTABLE` | JVM/Node `AutoBackend.load()` and runtime tests | Explicitly enables default MiniZinc registration and identifies the executable; constructing a backend directly uses its constructor argument |
 | `MINIZINC_ENGINES` | JVM integration suites | Comma-separated requested engines: `gecode,chuffed,cp-sat,highs,cbc`; requested engines must run successfully |
 | `MINIZINC_BROWSER_TEST` | MiniZinc browser test task | Presence enables real browser tests |
@@ -70,7 +71,7 @@ Native Z3 loads one library per process; changing paths after loading is rejecte
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK` | Opt in to the `:solve-auto` cross-platform route catalogue |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_SCALES` | Scales, default `1 2 3` |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_SEEDS` | Seed count, default 3 |
-| `KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES`, `KT_CONSTRAINTS_ROUTE_BENCHMARK_ROUTES` | Family filter (`catalogue linear` by default) and optional route-ID filter |
+| `KT_CONSTRAINTS_ROUTE_BENCHMARK_FAMILIES`, `KT_CONSTRAINTS_ROUTE_BENCHMARK_ROUTES` | Family filter (`catalogue linear` by default; `quadratic` for QP/MIQP) and optional route-ID filter |
 | `KT_CONSTRAINTS_ROUTE_BENCHMARK_TIMEOUT` | Milliseconds, default 10000 |
 
 See [Benchmarks](benchmarks.md) for measured phases and observations.

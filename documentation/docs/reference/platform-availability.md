@@ -9,6 +9,8 @@ Each ✅ below records real-engine test coverage described by the repository val
 | `choco/direct`                | ✅        | ✅              | ✅          | —    | —        | —                | —                  | —                  |
 | `scip/or-tools`               | ✅        | ✅              | ✅          | —    | —        | —                | —                  | —                  |
 | `highs/or-tools`              | ✅        | ✅              | ✅          | —    | —        | —                | —                  | —                  |
+| `highs/direct`                | ✅        |                 |             | —    | —        | —                | —                  | —                  |
+| `ojalgo/direct`               | ✅        |                 |             | —    | —        | —                | —                  | —                  |
 | `z3/wasm`                     | —         | —               | —           | ✅   | ✅       | —                | —                  | —                  |
 | `z3/native`                   | —         | —               | —           | —    | —        | ✅               | ✅                 | ✅                 |
 | `highs/native`                | —         | —               | —           | —    | —        | ✅               |                    |                    |
@@ -27,7 +29,14 @@ Native MiniZinc routes start the `minizinc` executable with `posix_spawn`, so th
 `kotlin/direct` has an implementation in `commonMain` and unconditional shared conformance tests, executed locally on
 JVM Linux, Node and Linux x64 Native; the other cells await CI evidence from the jobs that now include the module. The production implementation is portable; that alone does not prove the remaining platform cells.
 
-LP/MILP support follows route semantics as well as platform reach: Kotlin and Z3 optimize exactly; OR-Tools MIP and direct HiGHS require explicit `numericTolerance` for real models. These cells describe route coverage, not a promise that every capability was exercised on every platform. See [LP/MILP usage](../how-to/linear-programs.md).
+LP/MILP support follows route semantics as well as platform reach: Kotlin and Z3 optimize exactly; OR-Tools MIP, direct HiGHS and ojAlgo require explicit `numericTolerance` for real models. These cells describe route coverage, not a promise that every capability was exercised on every platform. See [LP/MILP usage](../how-to/linear-programs.md).
+
+`OjAlgoSpec` verifies the ojAlgo route locally on JVM Linux with JDK 21, including the shared solver,
+LP/MILP and convex QP/MIQP contracts. Other JVM platforms await runtime evidence.
+
+`HighsDirectSpec` verifies the JVM C API route on Linux with bundled HiGHS 1.12 and configured HiGHS 1.16,
+including QP timeout contracts on both and QP cancellation and closure on 1.16. The bundled macOS Arm64 and
+Windows x64 libraries are supported by the loader; runtime coverage on those hosts remains unverified.
 
 ## Facades
 

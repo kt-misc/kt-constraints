@@ -8,15 +8,15 @@ This walkthrough follows `SolverRegistry.rank`, `ModelFeatures`, `Heuristics`, `
 
 `AutoBackend.load()` loads an explicit platform bundle, then builds an immutable registry. It does not scan the classpath for backends.
 
-Registration order is a decreasing-performance order taken from the [recorded benchmarks](../../reference/benchmarks.md).
+Registration order breaks ties and covers unmeasured classes. The default loader first applies a per-class order from the [repeated route benchmarks](../../reference/benchmarks.md#repeated-route-selection-2026-12-03).
 
 | Platform | Registration order | Optional additions |
 |---|---|---|
-| JVM | `cp-sat/direct`, `choco/direct`, `kotlin/direct`, `z3/direct`, `scip/or-tools`, `highs/or-tools` | If `MINIZINC_EXECUTABLE` is set, appended: `gecode/minizinc`, `chuffed/minizinc`, `cp-sat/minizinc`, `highs/minizinc`, `cbc/minizinc`, in that order |
+| JVM | `cp-sat/direct`, `choco/direct`, `kotlin/direct`, `ojalgo/direct`, `z3/direct`, `scip/or-tools`, `highs/or-tools`, `highs/direct` | If `MINIZINC_EXECUTABLE` is set, appended: `gecode/minizinc`, `chuffed/minizinc`, `cp-sat/minizinc`, `highs/minizinc`, `cbc/minizinc`, in that order |
 | JS | `kotlin/direct`, `highs/wasm`, `z3/wasm`; Wasm modules load asynchronously | On Node, Gecode `gecode/minizinc-js-cli` after HiGHS and before Z3 when `MINIZINC_EXECUTABLE` is set |
 | Native | `kotlin/direct`, `highs/native`, `z3/native` | If `MINIZINC_EXECUTABLE` is set, appended: the same five MiniZinc routes as the JVM; they start processes on Linux and macOS only |
 
-The default HiGHS instance has a mandatory 60,000 ms backend limit because OR-Tools cannot interrupt it. Browser Chuffed through MiniZinc requires explicit loading. `AutoBackend.load()` ranks with `RankingPolicy.REGISTRATION_ORDER` unless given another policy, so each model goes to the first route in this order that passes the eligibility checks of step 3. Step 4 applies only to a scoring policy, such as `RankingPolicy.DEFAULT`, passed explicitly. On JS, a Z3 Wasm module that cannot start is left out instead of failing the load.
+The default `highs/or-tools` instance has a mandatory 60,000 ms backend limit because OR-Tools cannot interrupt it. Browser Chuffed through MiniZinc requires explicit loading. `AutoBackend.load()` and its blocking counterpart use the recorded per-class heuristic. Eligibility checks in step 3 run before scoring: a preference cannot opt a real model into floating-point solving. Pass `RankingPolicy.REGISTRATION_ORDER` to preserve only the registration order, or `RankingPolicy.DEFAULT` for the general feature heuristics. On JS, a Z3 Wasm module that cannot start is left out instead of failing the load.
 
 Loading happens before a solve. A JS runtime initialization failure can throw before the portfolio exists; fallback does not recover from a failure of `AutoBackend.load()` itself. Availability and support are checked later for each model. Closing `AutoBackend` closes its closeable registered backends and their runtimes.
 
@@ -26,21 +26,24 @@ Sources: [JVM defaults](https://github.com/kt-misc/kt-constraints/blob/develop/s
 
 `ModelFeatures.of(model)` inspects declarations, assertions and the objective. It records Boolean, integer, real and bit-vector use; globals; reification; variable-dependent products; objective shape; variable, constraint and expression-node counts; and the largest absolute visited `IntLiteral`, `LinearSum` coefficient or constant, or integer domain bound. Constants stored only in global-node metadata, such as cumulative durations, demands and capacity, are not included. Integer magnitude is a feature, not a substitute for the backend's intermediate-range checks.
 
-**Reification** means a relation's truth is used inside a Boolean formula. The feature walk treats the outer conjunction spine as ordinary assertions, rather than counting it as reification. Products whose two operands contain variables set the nonlinear flag. The objective is classified as absent, linear or nonlinear using that same product test; these are coarse features, not a full proof of mathematical linearity.
+**Reification** means a relation's truth is used inside a Boolean formula. The feature walk treats the outer conjunction spine as ordinary assertions, rather than counting it as reification. Products whose two operands contain variables set the nonlinear flag. The objective is normalized as a polynomial to distinguish absent, linear, quadratic and other nonlinear objectives. Quadratic convexity is checked exactly; the class alone does not establish that a backend can solve the model.
 
 The first matching row determines `problemClass`:
 
 | Priority | Condition | Class |
 |---|---|---|
 | 1 | Bit-vectors occur | `SMT_BITVECTOR` |
-| 2 | Reals occur in a linear model, with integers | `MIXED_INTEGER_PROGRAM` |
-| 3 | Reals occur in a linear model, without integers | `LINEAR_PROGRAM` |
-| 4 | Reals occur otherwise | `SMT_REAL` |
-| 5 | No integers occur | `PURE_BOOLEAN` |
-| 6 | A global or reification occurs | `CP_GLOBALS` |
-| 7 | Nonlinear integer products or a nonlinear objective occur | `NONLINEAR_INTEGER` |
-| 8 | A linear model whose integer variables all range over `0..1` | `BINARY_PROGRAM` |
-| 9 | Otherwise | `LINEAR_INTEGER` |
+| 2 | Reals, linear rows and a quadratic objective, with integers | `MIXED_INTEGER_QUADRATIC_PROGRAM` |
+| 3 | Reals, linear rows and a quadratic objective, without integers | `QUADRATIC_PROGRAM` |
+| 4 | Reals occur in a linear model, with integers | `MIXED_INTEGER_PROGRAM` |
+| 5 | Reals occur in a linear model, without integers | `LINEAR_PROGRAM` |
+| 6 | Reals occur otherwise | `SMT_REAL` |
+| 7 | No integers occur | `PURE_BOOLEAN` |
+| 8 | A global or reification occurs | `CP_GLOBALS` |
+| 9 | Linear rows and a quadratic objective, with binary integers only | `BINARY_QUADRATIC_PROGRAM` |
+| 10 | Nonlinear integer products or a nonlinear objective occur | `NONLINEAR_INTEGER` |
+| 11 | A linear model whose integer variables all range over `0..1` | `BINARY_PROGRAM` |
+| 12 | Otherwise | `LINEAR_INTEGER` |
 
 A model is **linear** (`ModelFeatures.linear`) when it is a conjunction of relations without Boolean logic below the top-level conjunction (or, not, implication, equivalence), reification, globals, bit-vectors or products of variables: the shape simplex-based techniques take directly. For example, a model mixing reals and globals is classified as `SMT_REAL`, but still requires global-constraint support. Classification influences preference; full support inspection decides whether a translation is faithful.
 
@@ -48,7 +51,7 @@ Source: [ModelFeatures](https://github.com/kt-misc/kt-constraints/blob/develop/s
 
 ## 3. Reject ineligible routes before scoring
 
-First derive required capabilities: always `SATISFACTION`, plus `OPTIMIZATION` for an objective, `INTEGER_ARITHMETIC` for integers, `REAL_ARITHMETIC` for reals, `BITVECTORS` for bit-vectors, and `GLOBAL_CONSTRAINTS` when globals occur, and `NONLINEAR_REAL_OBJECTIVES` when a real objective multiplies variables, as a quadratic objective does. No bundled route declares that last capability, so such models are rejected before any route runs; a future route would also need to pass availability and whole-model support checks. Add any capabilities explicitly requested from the registry. Enumeration routing adds `ENUMERATION`. Floating-point routes accepting reals require explicit `SolveOptions.numericTolerance`; registration alone does not opt a real model into tolerance-based solving. See [LP/MILP usage](../../how-to/linear-programs.md).
+First derive required capabilities: always `SATISFACTION`, plus `OPTIMIZATION` for an objective, `INTEGER_ARITHMETIC` for integers, `REAL_ARITHMETIC` for reals, `BITVECTORS` for bit-vectors, and `GLOBAL_CONSTRAINTS` when globals occur, `CONVEX_QP`, `CONVEX_MIQP`, `NONCONVEX_QP` or `NONCONVEX_MIQP` for a quadratic objective over linear relations with reals, by its exact convexity and whether integers occur, and `NONLINEAR_REAL_OBJECTIVES` for any other non-linear real objective. `kotlin/direct` declares `CONVEX_QP` and `CONVEX_MIQP` and optimizes exactly; ojAlgo declares both with explicit `SolveOptions.numericTolerance`. The HiGHS routes declare continuous convex QP with tolerance consent. No bundled route declares nonconvex QP capabilities. When no route takes a model, automatic solving tries an exact linearization of the quadratic objective (binary products, binary times a bounded variable, bounded integer products), with hidden auxiliary variables, and runs the linearized model on the routes that accept it; it never approximates. Models it cannot linearize are rejected before any route runs; a future route would also need to pass availability and whole-model support checks. Add any capabilities explicitly requested from the registry. Enumeration routing adds `ENUMERATION`. Floating-point routes accepting reals require explicit `SolveOptions.numericTolerance`; registration alone does not opt a real model into tolerance-based solving. See [LP/MILP usage](../../how-to/linear-programs.md).
 
 For each registered backend, `SolverRegistry.rank` checks these stages in order and stops at the first failing stage:
 
@@ -60,7 +63,7 @@ For each registered backend, `SolverRegistry.rank` checks these stages in order 
 
 A decomposition listed by a support report is not a rejection. A high score cannot override missing capabilities, an unavailable runtime or unsupported semantics. Selection does not create a solver, although probes can load libraries or run startup checks. Exceptions thrown during ranking itself are outside the per-attempt execution handler.
 
-`rank` returns a `Selection` with features, ordered candidates and a rejection map keyed by route ID. It can return an empty candidate list. Reading `Selection.best` or calling registry `select` then throws `NoCompatibleBackendException`. Automatic execution instead turns an empty ranking into `UnsupportedModelException` with every route rejection. Both lead with `Selection.diagnosis`: the model's class, then each required capability that no registered backend declares, such as `model needs NONLINEAR_REAL_OBJECTIVES, which no registered backend offers (the real objective multiplies variables, as a quadratic objective does)`. Duplicate IDs are rejected when constructing the registry.
+`rank` returns a `Selection` with features, ordered candidates and a rejection map keyed by route ID. It can return an empty candidate list. Reading `Selection.best` or calling registry `select` then throws `NoCompatibleBackendException`. Automatic execution instead turns an empty ranking into `UnsupportedModelException` with every route rejection. Both lead with `Selection.diagnosis`: the model's class, then each required capability that no registered backend declares, such as `model needs NONCONVEX_QP, which no registered backend offers (the objective is non-convex quadratic)`. Duplicate IDs are rejected when constructing the registry.
 
 Source: [SolverRegistry](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/registry/SolverRegistry.kt).
 
@@ -90,13 +93,14 @@ For affinity, engine IDs `z3` and `cvc5` count as SMT; `choco`, `cp-sat`, `gecod
 | `BINARY_PROGRAM`, optimization | +0.25 | +1.0 for `cp-sat`, otherwise +0.5 | +1.0 |
 | `LINEAR_INTEGER`, satisfaction | 0.0 | +0.5 | +0.5 |
 | `LINEAR_INTEGER`, optimization | 0.0 | +0.5 | +1.0 |
-| `NONLINEAR_INTEGER` | +0.5 | +1.0 | -1.0 |
+| `QUADRATIC_PROGRAM`, `MIXED_INTEGER_QUADRATIC_PROGRAM` | +0.5 | -1.0 | +1.0 |
+| `BINARY_QUADRATIC_PROGRAM`, `NONLINEAR_INTEGER` | +0.5 | +1.0 | -1.0 |
 | `CP_GLOBALS` | +0.25 | +1.0 | -0.5 |
 | `PURE_BOOLEAN` | +0.5 | +1.0 for `cp-sat`, otherwise +0.5 | 0.0 |
 
 `RankingPolicy.REGISTRATION_ORDER` has no heuristics: every eligible candidate scores zero. Eligibility checks still apply. Custom `RankingHeuristic` implementations can be added with `with`, removed by name with `without`, or supplied in a replacement `RankingPolicy` as weighted entries. They change preference, not eligibility.
 
-The experimental `PerformanceEvidence` hook returns expected milliseconds for a problem class, route ID and model features, or null when unknown. `Heuristics.evidence` converts a known time to `-log10(1 + expectedMillis) / 3.0`, multiplied by its policy weight. `PerformanceEvidence.NONE` always returns null. No timing dataset or evidence heuristic is part of `DEFAULT`; benchmark recommendations below are not already encoded in the loader or policy.
+The experimental `PerformanceEvidence` hook returns expected milliseconds for a problem class, route ID and model features, or null when unknown. `Heuristics.evidence` converts a known time to `-log10(1 + expectedMillis) / 3.0`, multiplied by its policy weight. `PerformanceEvidence.NONE` always returns null. No timing dataset or evidence heuristic is part of `RankingPolicy.DEFAULT`. The loader instead uses a separate recorded class-order heuristic, with no interpolation or runtime timing collection.
 
 Sources: [Heuristics](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/Heuristics.kt), [RankingPolicy](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/RankingPolicy.kt), [PerformanceEvidence](https://github.com/kt-misc/kt-constraints/blob/develop/solve-spi/src/commonMain/kotlin/io/github/gciatto/ktconstraints/solve/spi/ranking/PerformanceEvidence.kt).
 
@@ -143,24 +147,37 @@ Distinguish this from no eligible routes, which throws `UnsupportedModelExceptio
 
 ## Worked JVM examples
 
-These are the three models in [AutoBackendJvmSpec](https://github.com/kt-misc/kt-constraints/blob/develop/solve-auto/src/jvmTest/kotlin/io/github/gciatto/ktconstraints/solve/auto/AutoBackendJvmSpec.kt). Assume the default JVM engines are available and use default options and policy. The winners are ranks before execution, not guarantees that a race finishes in that order.
+With default options, floating-point real routes remain ineligible. With the default loader policy, the measured
+`LINEAR_INTEGER` order sends the small integer optimization in `AutoBackendJvmSpec` to Kotlin; a real LP without
+tolerance also reaches Kotlin. Giving a numeric tolerance can instead send an LP to ojAlgo, as the measured LP
+order prefers it. A convex MIQP without tolerance still goes to the exact Kotlin route.
 
-| Model | Features and required capabilities | Scores and winner |
-|---|---|---|
-| Integers x, y in 0..9, x + y ≤ 10; maximize 2x + y | `LINEAR_INTEGER`; satisfaction, optimization, integer arithmetic | SCIP and HiGHS each score `-0.05 + 1.0 + 0 = 0.95`; SCIP wins the registration-order tie. CP-SAT and Choco score `-0.10 + 0.5 = 0.40`; Z3 scores `-0.25 + 0 = -0.25`. The solve test proves optimum 19. |
-| Three integers in 0..2, all different; no objective | `CP_GLOBALS`; satisfaction, integer arithmetic, globals | CP-SAT and Choco each score `-0.10 + 1.0 = 0.90`; CP-SAT wins their tie. Z3 scores `-0.25 + 0.25 = 0`; direct MIP scores `-0.05 - 0.5 = -0.55`. |
-| Real r constrained by 1/2 < r; no objective | `LINEAR_PROGRAM`; satisfaction, real arithmetic | Engines without real arithmetic are rejected before scoring, and so are the floating-point MIP routes without a numeric tolerance. Z3 scores `-0.25 + 0.5 = 0.25`. |
+Calling `registry.rank` directly still defaults to the general feature policy, `RankingPolicy.DEFAULT`. The spec
+checks that this policy prefers SCIP for the small linear integer optimization, CP-SAT for three all-different
+integers, and Z3 for a strict real inequality. These feature scores and their registration-order tie breaks are
+independent of the loader's recorded class preferences. Passing `RankingPolicy.REGISTRATION_ORDER` explicitly to
+the loader retains the global order and sends that integer optimization to CP-SAT.
 
-If MiniZinc defaults are enabled and available, HiGHS/CBC score `0.45` on the first model, below direct MIP but above the direct CP routes. MiniZinc CP routes score `0.40` on the all-different model, below direct CP. MiniZinc routes lack real arithmetic and remain ineligible for the third model. These examples show both the deterministic tie rule and the current policy's willingness to put a compiled MIP route ahead of direct CP for linear optimization.
+## Recorded per-class selection
 
-## What the benchmark evidence suggests
+The internal `BenchmarkOrder` stores measured orders for JVM, Node and Linux Native. `BenchmarkRanking` scores
+an eligible route at position `i` in a class list of length `n` as `-i/n`; an unlisted route scores `-1`.
+Unmeasured classes and platforms receive no opinion, preserving registration order. Unlisted routes remain
+available after listed ones. Browser selection retains registration order because this run measured Node only.
 
-The default registration orders encode the repository's measured catalogue:
+The [2026-12-03 measurements](../../reference/benchmarks.md#repeated-route-selection-2026-12-03) record the exact
+aggregation, solved counts and class orders. Routes that solved every measured eligible instance precede those
+that failed or timed out. Within those groups, median times determine preference; differences within 10% keep
+the preceding global registration order. A class preference describes the measured families, not every possible
+model in that class. In particular, bit-vector coverage is small and pure Boolean and nonlinear integer classes
+remain unmeasured. MiniZinc was unavailable in this run and receives no new measured preference.
 
-- On the JVM, CP-SAT first and Choco second cover different strengths on `CP_GLOBALS` models; a race of both covers every measured family. Kotlin follows them and beats Z3 and MIP on every measured JVM row.
-- On Node and Native, Kotlin beats Z3 on every family it supports, so it comes first; Z3 answers the models it rejects. With MiniZinc installed on Node, Gecode CLI's fixed cost of about 130 ms pays off against Z3 Wasm on the harder families.
-- MiniZinc startup and flattening cost 240-290 ms on the JVM, so compiled routes come after every in-process route there.
+Floating-point routes are rejected without `SolveOptions.numericTolerance` on real models. The exact Kotlin
+route remains eligible for LP, MILP, convex QP and convex MIQP without that option, regardless of its table position.
+Registry calls still default to `RankingPolicy.DEFAULT`; the recorded policy is the default of the platform loaders.
 
-`RankingPolicy.DEFAULT` does not encode this evidence: MIP affinity can put MiniZinc HiGHS/CBC ahead of direct CP routes for linear optimization. The catalogue has gaps in real arithmetic, nonlinear integers and pure Boolean workloads, its linear instances are too easy to separate routes, and its bit-vector case is too small to establish a broad rule. It also shows that MiniZinc's MIP global decompositions can outperform the project's direct MIP lowering.
-
-Use the [benchmark reference](../../reference/benchmarks.md) for measurements and limitations. For explicit route choice, policy configuration and strategies, see [choose a solver](../../how-to/choose-a-solver.md).
+Closing an automatic solver cancels its active batch jobs and closes owned streams and sessions. Fallback
+checks coroutine cancellation before starting another route; a cancellation is propagated to the caller rather
+than recorded as a failed backend. Both fallback and race share the request's remaining deadline. The running
+interruption contracts cover both strategies. See
+[route guarantees](../../how-to/limits-and-cancellation.md#route-guarantees).

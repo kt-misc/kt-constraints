@@ -45,13 +45,22 @@ import io.github.gciatto.ktconstraints.core.real.relation.RealLessOrEqual
 import io.github.gciatto.ktconstraints.core.real.relation.RealLessThan
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.LinearPrograms
+import io.github.gciatto.ktconstraints.solve.kotlin.qp.QuadraticPrograms
+import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.spi.support.SupportReport
 import kotlin.reflect.KClass
 
 /** Platform-independent assessment of the IR subset the pure Kotlin backend translates exactly. */
 internal object KotlinSupport {
-    fun report(model: ConstraintModel): SupportReport =
-        if (LinearPrograms.handles(model)) LinearPrograms.report(model) else report(roots(model))
+    fun report(
+        model: ConstraintModel,
+        quadratic: QuadraticProgram? = QuadraticPrograms.translate(model),
+    ): SupportReport =
+        when {
+            quadratic != null -> QuadraticPrograms.report(quadratic)
+            LinearPrograms.handles(model) -> LinearPrograms.report(model)
+            else -> report(roots(model))
+        }
 
     fun report(roots: List<Expr>): SupportReport {
         val unsupported = linkedSetOf<String>()

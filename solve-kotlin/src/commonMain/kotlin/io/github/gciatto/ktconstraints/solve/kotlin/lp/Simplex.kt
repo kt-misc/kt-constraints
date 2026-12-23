@@ -135,13 +135,14 @@ internal class Simplex(
     }
 
     /** Pivots until every bound holds; false when the bounds and rows are infeasible. */
-    fun check(): Boolean {
+    suspend fun check(): Boolean {
+        val checkpoint = SearchCheckpoint(stopped)
         (0 until size).firstOrNull { i -> lower[i]?.let { low -> upper[i]?.let { low > it } } == true }?.let {
             conflict = listOf(Use(it, true, Rational.ONE), Use(it, false, Rational.ONE))
             return false
         }
         while (true) {
-            if (stopped()) throw SimplexStopped()
+            checkpoint.poll()
             var violated = -1
             for (basic in rows.keys) if ((violated < 0 || basic < violated) && violates(basic)) violated = basic
             if (violated < 0) return true
@@ -163,10 +164,11 @@ internal class Simplex(
      * Maximizes `Σ objective[j]·x[j]` from a feasible state ([check] must have succeeded): returns false when the
      * objective is unbounded, true when the current state is optimal.
      */
-    fun maximize(objective: Map<Int, Rational>): Boolean {
+    suspend fun maximize(objective: Map<Int, Rational>): Boolean {
+        val checkpoint = SearchCheckpoint(stopped)
         var degenerate = 0
         while (true) {
-            if (stopped()) throw SimplexStopped()
+            checkpoint.poll()
             val costs = reducedCosts(objective)
             val eligible = costs.entries.filter { (j, c) -> if (c > Rational.ZERO) canIncrease(j) else canDecrease(j) }
             // Dantzig's rule (largest cost) moves fastest; after a run of degenerate steps, Bland's rule rules out cycling.

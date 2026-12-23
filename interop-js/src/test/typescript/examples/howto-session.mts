@@ -40,7 +40,7 @@ export const example: Example = {
             const goal = x.times(int(2)).plus(y);
             const session = optimizer.openSession(builder.build());
             try {
-                if ((await session.maximize(goal)).objective !== 21n) throw new Error("Expected 21");
+                if ((await session.maximizeWithOptions(goal, [], {timeoutMillis: 10000})).objective !== 21n) throw new Error("Expected 21");
                 const before = session.push();
                 session.add(y.ge(int(5)));
                 if ((await session.maximize(goal)).objective !== 19n) throw new Error("Expected 19 in the frame");

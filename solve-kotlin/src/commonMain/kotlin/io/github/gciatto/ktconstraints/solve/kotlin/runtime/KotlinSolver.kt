@@ -7,6 +7,7 @@ import io.github.gciatto.ktconstraints.solve.incremental.IncrementalSession
 import io.github.gciatto.ktconstraints.solve.kotlin.KotlinConfiguration
 import io.github.gciatto.ktconstraints.solve.kotlin.KotlinSupport
 import io.github.gciatto.ktconstraints.solve.kotlin.lp.LinearPrograms
+import io.github.gciatto.ktconstraints.solve.kotlin.qp.QuadraticPrograms
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedConstraintSolver
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedSolutionStream
@@ -27,8 +28,15 @@ internal class KotlinSolver(
         options: SolveOptions,
         onClosed: () -> Unit,
     ): ManagedSolutionStream {
-        requireSupported(model)
-        if (LinearPrograms.handles(model)) return KotlinLinearStream(model, options, descriptor, onClosed)
+        val quadratic = QuadraticPrograms.translate(model)
+        val report = KotlinSupport.report(model, quadratic)
+        if (!report.isSupported) throw UnsupportedModelException(report)
+        if (quadratic != null) {
+            return KotlinQuadraticStream(model, options, descriptor, onClosed, quadratic, workers = configuration.workers)
+        }
+        if (LinearPrograms.handles(model)) {
+            return KotlinLinearStream(model, options, descriptor, onClosed, workers = configuration.workers)
+        }
         return KotlinStream(model, options, descriptor, configuration, onClosed)
     }
 

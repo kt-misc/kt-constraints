@@ -39,6 +39,8 @@ enum class MiniZincEngine(
             setOf(
                 SolverCapability.SATISFACTION,
                 SolverCapability.OPTIMIZATION,
+                SolverCapability.INCREMENTAL_ASSERTIONS,
+                SolverCapability.INCREMENTAL_OPTIMIZATION,
                 SolverCapability.INTEGER_ARITHMETIC,
                 SolverCapability.GLOBAL_CONSTRAINTS,
             ) + if (isMip) emptySet() else setOf(SolverCapability.ENUMERATION),

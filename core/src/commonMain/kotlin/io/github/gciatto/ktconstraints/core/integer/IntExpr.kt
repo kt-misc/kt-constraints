@@ -51,6 +51,12 @@ interface IntExpr : Expr {
     /** Creates a symbolic integer product. */
     operator fun times(other: IntExpr): IntExpr = IntProduct(this, other)
 
+    /** Creates an exact real product with a real expression, reading this integer expression as a real. */
+    operator fun times(other: RealExpr): RealExpr = asRealExpr().times(other)
+
+    /** Creates the symbolic square of this expression. */
+    fun square(): IntExpr = times(this)
+
     /** Creates a symbolic integer product with an exact literal. */
     operator fun times(value: Int): IntExpr = times(IntLiteral(value))
 

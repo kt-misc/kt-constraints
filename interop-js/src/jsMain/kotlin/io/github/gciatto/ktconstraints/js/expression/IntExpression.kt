@@ -16,6 +16,9 @@ class IntExpression internal constructor(
     /** Exact product. */
     fun times(other: IntExpression): IntExpression = IntExpression(expr * other.expr)
 
+    /** Exact square. */
+    fun square(): IntExpression = IntExpression(expr.square())
+
     /** Exact negation. */
     fun negate(): IntExpression = IntExpression(-expr)
 

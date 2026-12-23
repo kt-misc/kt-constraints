@@ -8,6 +8,7 @@ import io.github.gciatto.ktconstraints.core.bool.BoolNot
 import io.github.gciatto.ktconstraints.core.integer.IntExpr
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealDifference
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealNegation
+import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealScale
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealSum
 import io.github.gciatto.ktconstraints.core.real.relation.RealEquality
@@ -16,7 +17,7 @@ import io.github.gciatto.ktconstraints.core.real.relation.RealLessThan
 import org.gciatto.kt.math.BigDecimal
 import org.gciatto.kt.math.BigInteger
 
-/** Exact mathematical real expression; only linear operations are representable, so ground values stay rational. */
+/** Exact mathematical real expression; sums, scalings and products keep ground values rational. */
 interface RealExpr : Expr {
     override val sort: Sort get() = Sort.Real
 
@@ -236,7 +237,16 @@ interface RealExpr : Expr {
     /** Creates an exact real non-strict reverse ordering with the real value of an integer expression. */
     infix fun ge(other: IntExpr): BoolExpr = ge(other.asRealExpr())
 
-    /** Scales by an exact constant; products of real variables are not linear and are not offered. */
+    /** Creates an exact real product; with variables on both sides it is quadratic, not linear. */
+    operator fun times(other: RealExpr): RealExpr = RealProduct(this, other)
+
+    /** Creates an exact real product with the real value of an integer expression. */
+    operator fun times(other: IntExpr): RealExpr = times(other.asRealExpr())
+
+    /** Creates the exact square of this expression. */
+    fun square(): RealExpr = times(this)
+
+    /** Scales by an exact constant. */
     operator fun times(value: Rational): RealExpr = RealScale(value, this)
 
     /** Scales by an exact machine-integer constant. */

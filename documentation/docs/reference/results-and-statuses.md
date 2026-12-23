@@ -80,7 +80,7 @@ for one check. Read [solving modes](../explanation/solving-modes.md) and
 | `realBestBound` | `Rational?` | Bound for a real objective, instead of `bestBound`; may be absent |
 | `metadata` | Messages and statistics |
 
-Satisfiable and unsatisfiable checks require `COMPLETED`. A core need not be minimal. Null means no core was supplied; it differs from an empty core. Assumptions apply only to that check. Session checks are satisfiability queries, even if the original model carries an optimization objective. See [Incremental sessions](../how-to/incremental-sessions.md).
+Unsatisfiable checks require `COMPLETED`. A validated witness can establish `SATISFIABLE` after a limit, preserving the batch result’s termination reason. A core need not be minimal. Null means no core was supplied; it differs from an empty core. Assumptions apply only to that check. Session checks are satisfiability queries, even if the original model carries an optimization objective. See [Incremental sessions](../how-to/incremental-sessions.md).
 
 ## Store evidence
 

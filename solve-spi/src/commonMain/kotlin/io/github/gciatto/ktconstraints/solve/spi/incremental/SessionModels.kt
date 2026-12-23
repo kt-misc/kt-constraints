@@ -16,7 +16,7 @@ object SessionModels {
         base: ConstraintModel,
         declared: List<Variable>,
         constraints: List<BoolExpr>,
-        objective: Objective,
+        objective: Objective?,
     ): ConstraintModel =
         ConstraintScope
             .of(base)
@@ -24,6 +24,7 @@ object SessionModels {
                 declared.forEach { declare(it) }
                 constraints.forEach { add(it) }
                 when (objective) {
+                    null -> satisfy()
                     is Objective.Minimize -> minimize(objective.expression)
                     is Objective.Maximize -> maximize(objective.expression)
                     is Objective.MinimizeReal -> minimize(objective.expression)

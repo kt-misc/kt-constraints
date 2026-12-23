@@ -17,6 +17,7 @@ The [route reference](../../reference/solvers-and-routes.md) is the canonical ta
 | [Choco direct](choco.md) | Finite-domain models; separate store for domain propagation | JVM |
 | [SCIP / HiGHS through OR-Tools](or-tools-mip.md) | Bounded affine integer optimization; LP/MILP with tolerance consent | JVM |
 | [HiGHS C API / Wasm](highs.md) | LP/MILP with tolerance consent | Native, JS |
+| [ojAlgo direct](ojalgo.md) | LP/MILP and convex QP/MIQP with tolerance consent | JVM |
 | [MiniZinc CLI configurations](minizinc.md) | Global constraints with engine-specific flattening | JVM; Gecode on Node |
 | [MiniZinc Chuffed Wasm](minizinc.md) | Bounded integer models in a browser worker | Browser |
 | [Pure Kotlin](kotlin.md) | Portable solving without an external runtime | JVM, JS (Node and browsers), Native |
@@ -40,4 +41,4 @@ Check availability and whole-model support before direct use. A broad capability
 
 The recorded catalogue shows complementary strengths, not one universal winner. Choco often has lower cost on easy JVM models; CP-SAT remains strong on the harder measured scheduling family. Z3 and direct MIP routes can struggle with large all-different decompositions. Kotlin often beats Z3 on the measured Node and Native instances, so the defaults try it first there. MiniZinc adds process and flattening cost; its MIP global decompositions can nevertheless beat the direct MIP lowering.
 
-Default loading uses the recorded registration order; weighted heuristics are an explicit alternative. The catalogue includes LP/MILP families but lacks nonlinear-integer and pure-Boolean families, and its bit-vector case is small. See [benchmarks](../../reference/benchmarks.md) for numbers, host/version details and qualifications.
+Default loading uses recorded per-class route orders; registration order breaks ties and covers unmeasured classes. General feature heuristics remain an explicit alternative. The catalogue includes LP/MILP families but lacks nonlinear-integer and pure-Boolean families, and its bit-vector case is small. See [benchmarks](../../reference/benchmarks.md) for numbers, host/version details and qualifications.

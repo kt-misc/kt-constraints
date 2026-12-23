@@ -73,6 +73,7 @@ class Z3NativeBackend(
                     SolverCapability.BACKTRACKING,
                     SolverCapability.ASSUMPTIONS,
                     SolverCapability.UNSAT_CORES,
+                    // The pinned Z3 4.14 has the JVM route's incomplete nonlinear Optimize; no QP/MIQP contract.
                     SolverCapability.REAL_ARITHMETIC,
                     SolverCapability.BITVECTORS,
                 ),

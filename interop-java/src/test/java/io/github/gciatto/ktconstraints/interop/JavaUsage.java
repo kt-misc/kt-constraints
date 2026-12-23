@@ -2,6 +2,7 @@ package io.github.gciatto.ktconstraints.interop;
 
 import io.github.gciatto.ktconstraints.core.Rational;
 import io.github.gciatto.ktconstraints.core.bool.BoolExpr;
+import io.github.gciatto.ktconstraints.core.evaluation.GroundEvaluator;
 import io.github.gciatto.ktconstraints.core.integer.IntVar;
 import io.github.gciatto.ktconstraints.core.real.RealVar;
 import io.github.gciatto.ktconstraints.dsl.Expressions;
@@ -45,13 +46,34 @@ import org.gciatto.kt.math.JvmUtils;
 public final class JavaUsage {
     private JavaUsage() { }
 
+    /** Quadratic expressions are callable from Java and evaluate with exact rational bindings. */
+    public static void quadraticExpressions() {
+        ConstraintScope scope = ConstraintScope.empty();
+        RealVar x = scope.realVar("x");
+        RealVar y = scope.realVar("y");
+        IntVar i = scope.intVar("i", -3, 3);
+        Assignment values = Assignment.of(Collections.emptyMap(), Map.of(i, BigInteger.of(3)),
+                Map.of(x, Rational.of(-1, 3), y, Rational.of(2, 5)));
+        check(GroundEvaluator.evaluate(x.times(y), values).equals(Rational.of(-2, 15)), "exact real product");
+        check(GroundEvaluator.evaluate(x.square(), values).equals(Rational.of(1, 9)), "real square");
+        check(GroundEvaluator.evaluate(i.times(y), values).equals(Rational.of(6, 5)), "mixed product");
+        check(GroundEvaluator.evaluate(y.times(i), values).equals(Rational.of(6, 5)), "reverse mixed product");
+        check(GroundEvaluator.evaluate(i.square(), values).equals(BigInteger.of(9)), "integer square");
+    }
+
     /** Blocking satisfaction: x + y = 10, x > y, all different, over 1..10. */
     public static void satisfy(SolverBackend backend) {
+        satisfy(backend, true);
+    }
+
+    /** The same satisfaction model, optionally including the redundant all-different global. */
+    public static void satisfy(SolverBackend backend, boolean globals) {
         ConstraintScope scope = ConstraintScope.empty();
         IntVar x = scope.intVar("x", 1, 10);
         IntVar y = scope.intVar("y", 1, 10);
         scope.add(x.plus(y).eq(10));
-        scope.add(x.gt(y).and(Expressions.allDifferent(x, y)));
+        scope.add(x.gt(y));
+        if (globals) scope.add(Expressions.allDifferent(x, y));
         ConstraintModel model = scope.buildModel();
         try (BlockingSolver solver = BlockingSolver.of(backend)) {
             SolveResult result = solver.solve(model);
@@ -195,7 +217,11 @@ public final class JavaUsage {
             BoolExpr high = x.gt(8);
             CheckResult assumed = session.check(Arrays.asList(low, high));
             check(assumed.getStatus() == CheckStatus.UNSATISFIABLE, "assumption status " + assumed.getStatus());
-            check(assumed.getUnsatCore().contains(low), "core " + assumed.getUnsatCore());
+            if (backend.getDescriptor().getCapabilities().contains(io.github.gciatto.ktconstraints.solve.SolverCapability.UNSAT_CORES)) {
+                check(assumed.getUnsatCore().contains(low), "core " + assumed.getUnsatCore());
+            } else {
+                check(assumed.getUnsatCore() == null, "re-solving has no core");
+            }
             CheckResult async = session.checkAsync(Collections.singletonList(x.eq(7)), 60_000L)
                 .get(120, TimeUnit.SECONDS);
             check(Integer.valueOf(7).equals(async.getAssignment().intValueOf(x)), "async x " + async.getAssignment().valueOf(x));
@@ -208,6 +234,12 @@ public final class JavaUsage {
         IntVar x = scope.intVar("x", 0, 10);
         try (BlockingSolver solver = BlockingSolver.of(backend);
              BlockingSession session = solver.openSession(scope.buildModel())) {
+            SolveOptions options = new SolveOptions(60_000L, null);
+            check(session.check(Collections.emptyList(), options).getStatus() == CheckStatus.SATISFIABLE, "options check");
+            check(session.checkAsync(Collections.emptyList(), options).get().getStatus() == CheckStatus.SATISFIABLE, "options future");
+            SolveResult configured = session.optimize(new Objective.Maximize(x), Collections.emptyList(), options);
+            check(BigInteger.of(10).equals(configured.getObjectiveValue()), "options optimum");
+            check(BigInteger.of(10).equals(session.optimizeAsync(new Objective.Maximize(x), Collections.emptyList(), options).get().getObjectiveValue()), "options future optimum");
             SolveResult best = session.maximize(x);
             check(best.getStatus() == SolveStatus.OPTIMAL, "status " + best.getStatus());
             check(BigInteger.of(10).equals(best.getObjectiveValue()), "optimum " + best.getObjectiveValue());
@@ -226,20 +258,6 @@ public final class JavaUsage {
             session.add(z.le(x));
             session.add(w.eq(1));
             check(BigInteger.TWO.equals(session.minimize(x).getObjectiveValue()), "minimize over a session variable");
-        }
-    }
-
-    /** A solver without incremental sessions refuses to open one rather than emulating it. */
-    public static void sessionsUnsupported(SolverBackend backend) {
-        ConstraintScope scope = ConstraintScope.empty();
-        scope.intVar("x", 0, 1);
-        try (BlockingSolver solver = BlockingSolver.of(backend)) {
-            try {
-                solver.openSession(scope.buildModel()).close();
-            } catch (UnsupportedOperationException expected) {
-                return;
-            }
-            throw new AssertionError("session opened on " + solver.getDescriptor().getId());
         }
     }
 

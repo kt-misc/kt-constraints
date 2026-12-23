@@ -1,17 +1,19 @@
 package io.github.gciatto.ktconstraints.solve.kotlin
 
+import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.core.domain.IntDomain
 import io.github.gciatto.ktconstraints.core.integer.IntLiteral
 import io.github.gciatto.ktconstraints.core.integer.arithmetic.IntProduct
 import io.github.gciatto.ktconstraints.core.integer.relation.IntEquality
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.model.ConstraintScope
+import io.github.gciatto.ktconstraints.solve.SolverCapability
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
-import io.github.gciatto.ktconstraints.test.solve.incrementalContract
-import io.github.gciatto.ktconstraints.test.solve.incrementalOptimizationContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
 import io.github.gciatto.ktconstraints.test.solve.linearProgrammingContract
+import io.github.gciatto.ktconstraints.test.solve.quadraticProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -20,10 +22,39 @@ import org.gciatto.kt.math.BigInteger
 class KotlinBackendSpec :
     FunSpec({
         include(solverContract(realObjectives = true) { KotlinBackend().createSolver() })
+        include(
+            incrementalBackendContract(
+                floatingPoint = false,
+                globals = true,
+                quadratic = true,
+                mixedInteger = true,
+            ) {
+                KotlinBackend()
+            },
+        )
         include(linearProgrammingContract { KotlinBackend().createSolver() })
+        include(
+            quadraticProgrammingContract(mixedInteger = SolverCapability.CONVEX_MIQP in KotlinBackend().descriptor.capabilities) {
+                KotlinBackend().createSolver()
+            },
+        )
         include(differentialContract("kotlin") { KotlinBackend().createSolver() })
-        include(incrementalContract { KotlinBackend().createSolver() })
-        include(incrementalOptimizationContract { KotlinBackend().createSolver() })
+
+        test("quadratic-programs-beyond-active-set-enumeration-are-optimal") {
+            // Least squares towards (1, 2, …, 8) inside the box [0, 4]⁸: sixteen bounds, the upper half active.
+            val model =
+                ConstraintModel.of {
+                    val xs = List(8) { realVar("x$it") }
+                    xs.forEach {
+                        add(it ge 0)
+                        add(it le 4)
+                    }
+                    minimize(xs.withIndex().map { (i, x) -> (x - (i + 1)).square() }.reduce { a, b -> a + b })
+                }
+            val result = KotlinBackend().withSolver { it.solve(model) }
+            result.status shouldBe SolveStatus.OPTIMAL
+            result.realObjectiveValue shouldBe Rational.of(1 + 4 + 9 + 16)
+        }
 
         test("route is available without an external runtime") {
             val backend = KotlinBackend()

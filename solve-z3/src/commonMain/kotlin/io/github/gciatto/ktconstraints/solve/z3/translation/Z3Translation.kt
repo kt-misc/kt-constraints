@@ -46,6 +46,7 @@ import io.github.gciatto.ktconstraints.core.real.RealLiteral
 import io.github.gciatto.ktconstraints.core.real.RealVar
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealDifference
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealNegation
+import io.github.gciatto.ktconstraints.core.real.arithmetic.RealProduct
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealScale
 import io.github.gciatto.ktconstraints.core.real.arithmetic.RealSum
 import io.github.gciatto.ktconstraints.core.real.relation.RealEquality
@@ -195,6 +196,7 @@ internal class Z3Translation<T>(
             is RealVar -> reals.getValue(node)
             is RealLiteral -> port.real(node.value)
             is RealSum -> port.add(children)
+            is RealProduct -> port.multiply(children)
             is RealDifference -> port.subtract(children[0], children[1])
             is RealNegation -> port.negate(children.single())
             is RealScale -> port.multiply(listOf(port.real(node.coefficient), children.single()))

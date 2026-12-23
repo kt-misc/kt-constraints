@@ -62,6 +62,7 @@ class Z3Backend : SolverBackend {
                     SolverCapability.BACKTRACKING,
                     SolverCapability.ASSUMPTIONS,
                     SolverCapability.UNSAT_CORES,
+                    // Z3 4.14 Optimize is incomplete even on convex squares; no general QP/MIQP contract.
                     SolverCapability.REAL_ARITHMETIC,
                     SolverCapability.BITVECTORS,
                 ),

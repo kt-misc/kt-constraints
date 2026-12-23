@@ -7,6 +7,7 @@ import io.github.gciatto.ktconstraints.core.integer.IntExpr
 import io.github.gciatto.ktconstraints.core.integer.IntVar
 import io.github.gciatto.ktconstraints.core.real.RealExpr
 import io.github.gciatto.ktconstraints.model.Objective
+import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.result.SolveResult
 import org.gciatto.kt.math.BigInteger
@@ -65,7 +66,7 @@ interface IncrementalSession : AutoCloseable {
     suspend fun check(
         assumptions: List<BoolExpr> = emptyList(),
         timeoutMillis: Long? = null,
-    ): CheckResult
+    ): CheckResult = check(assumptions, SolveOptions(timeoutMillis = timeoutMillis))
 
     /**
      * Optimizes [objective] over the active assertions plus [assumptions]; both the objective and the assumptions hold
@@ -78,7 +79,26 @@ interface IncrementalSession : AutoCloseable {
         objective: Objective,
         assumptions: List<BoolExpr> = emptyList(),
         timeoutMillis: Long? = null,
-    ): SolveResult
+    ): SolveResult = optimize(objective, assumptions, SolveOptions(timeoutMillis = timeoutMillis))
+
+    /** Checks with the same execution preferences and validation as batch solving. */
+    suspend fun check(
+        assumptions: List<BoolExpr> = emptyList(),
+        options: SolveOptions,
+    ): CheckResult {
+        require(options == SolveOptions(timeoutMillis = options.timeoutMillis)) { "This session only supports timeout options" }
+        return check(assumptions, options.timeoutMillis)
+    }
+
+    /** Optimizes with the same execution preferences, objectives and evidence as batch solving. */
+    suspend fun optimize(
+        objective: Objective,
+        assumptions: List<BoolExpr> = emptyList(),
+        options: SolveOptions,
+    ): SolveResult {
+        require(options == SolveOptions(timeoutMillis = options.timeoutMillis)) { "This session only supports timeout options" }
+        return optimize(objective, assumptions, options.timeoutMillis)
+    }
 
     /** Minimizes [objective] for this call only, like [optimize] with [Objective.Minimize]. */
     suspend fun minimize(

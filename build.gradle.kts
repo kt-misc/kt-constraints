@@ -48,8 +48,8 @@ multiProjectHelper {
 // kt-mpp already declares JVM and JavaScript; here we add the portable Native targets.
 subprojects {
     plugins.withId("org.jetbrains.kotlin.multiplatform") {
-        // The JS facade has no Native counterpart; declaring empty Native targets would publish empty artifacts.
-        if (path == ":interop-js") return@withId
+        // The JS facade and ojAlgo JVM adapter have no Native counterpart; avoid publishing empty Native artifacts.
+        if (path in setOf(":interop-js", ":solve-ojalgo")) return@withId
         configure<KotlinMultiplatformExtension> {
             linuxX64()
             mingwX64()
@@ -77,6 +77,7 @@ val publishedModules =
         "solve-linear",
         "solve-highs",
         "solve-mip",
+        "solve-ojalgo",
         "solve-minizinc",
         "solve-auto",
         "solve-blocking",
@@ -243,6 +244,14 @@ subprojects {
         }
     plugins.withId("org.jetbrains.kotlin.multiplatform") { registerOtherJdkTests("jvmTest") }
     plugins.withId("org.jetbrains.kotlin.jvm") { registerOtherJdkTests("test") }
+}
+
+// On macOS, a HiGHS other than OR-Tools' own cannot share a JVM with it (see JvmHighsLibrary in :solve-highs), so JVM
+// tests use OR-Tools' bundled HiGHS there; Native tests keep KT_CONSTRAINTS_HIGHS_LIBRARY.
+if (System.getProperty("os.name").startsWith("Mac")) {
+    subprojects {
+        tasks.withType<Test>().configureEach { doFirst { environment("KT_CONSTRAINTS_HIGHS_LIBRARY", "ortools-bundled") } }
+    }
 }
 
 // Kover is JVM-centric; aggregate production modules, exclude test utilities and documentation.

@@ -31,14 +31,18 @@ import org.gciatto.kt.math.BigInteger
 /**
  * Shared SAT/UNSAT, optimization, enumeration and lifecycle contracts; every leaf owns fresh fixtures. Routes that
  * optimize real objectives pass [realObjectives] and include [linearProgrammingContract]; the others must reject them.
+ * [runningInterruption] is disabled only for the test oracle; [cancellationUnsupported] documents uninterruptible engines.
  * Routes without global constraints, such as purely linear ones, pass `globals = false`.
  */
 fun solverContract(
     enumeration: Boolean = true,
     realObjectives: Boolean = false,
     globals: Boolean = true,
+    runningInterruption: Boolean = true,
+    cancellationUnsupported: String? = null,
     create: () -> ConstraintSolver,
 ) = funSpec {
+    if (runningInterruption) include(interruptionContract(cancellationUnsupported, create = create))
     test("solver-contract/unsupported-real-objective-is-rejected").config(enabled = !realObjectives) {
         val model =
             ConstraintModel.of {

@@ -83,7 +83,7 @@ A projected assignment may omit variables needed to evaluate a compound expressi
 
 An **incremental session** keeps assertions between checks. A **frame** groups changes that can be undone together. It supports repeated satisfiability checks and, on capable routes, per-call optimization; it does not imply domain propagation (removing impossible values).
 
-`IncrementalConstraintSolver` extends `ConstraintSolver`; obtain one with `backend.createIncrementalSolver()`, which fails explicitly on routes without sessions. Its `openSession(model)` puts the model's constraints and variables in the root frame; closing the solver closes its sessions. Session checks ask for satisfiability even when the source model has an objective; `optimize` takes its objective per call.
+`IncrementalConstraintSolver` extends `ConstraintSolver`; obtain one with `backend.createIncrementalSolver()`, which wraps a batch-only solver with a re-solving session. Its `openSession(model)` puts the model's constraints and variables in the root frame; closing the solver closes its sessions. Session checks ask for satisfiability even when the source model has an objective; `optimize` takes its objective per call.
 
 | `IncrementalSession` member | Contract |
 |---|---|
@@ -94,6 +94,8 @@ An **incremental session** keeps assertions between checks. A **frame** groups c
 | `push()` | Open a frame and return an opaque `Checkpoint` for the state before that frame's changes |
 | `popTo(checkpoint)` | Remove that frame and all newer frames, including their variables; invalidate those checkpoints |
 | `check(assumptions, timeoutMillis)` | Suspending satisfiability query; assumptions hold for this call only; defaults are an empty list and no timeout |
+| `check(assumptions, options: SolveOptions)` | Checks the active assertions with batch execution options; no source-model objective applies |
+| `optimize(objective, assumptions, options: SolveOptions)` | Optimizes a snapshot with the same objectives, options and evidence as batch solving |
 | `optimize(objective, assumptions, timeoutMillis)` | Suspending optimization of an `Objective` (integer or real) over the active assertions plus assumptions; the objective and assumptions hold for this call only. Returns a `SolveResult` with batch meaning: `OPTIMAL`, `FEASIBLE` with an incumbent and any available bound after a limit, `INFEASIBLE`, `UNBOUNDED` or `UNKNOWN`. Routes declare `INCREMENTAL_OPTIMIZATION` |
 | `minimize(expression, assumptions, timeoutMillis)`, `maximize(...)` | Shorthands for `optimize` with `Objective.Minimize`/`Maximize` (integer expression) or `MinimizeReal`/`MaximizeReal` (real expression) |
 | `close()` | Idempotent resource release |
@@ -149,7 +151,7 @@ both the solver and the backend runtime.
 | `SupportReport.unsupported`, `isSupported` | Any rejection makes `isSupported` false |
 | `SupportReport.losslessDecompositions` | Required translations into equivalent constraints; these do not reject the model |
 | `createSolver()` | Fresh solver, failing explicitly if the runtime cannot start |
-| `createIncrementalSolver()` | Fresh `IncrementalConstraintSolver`; throws `UnsupportedOperationException`, after closing the solver, when the route has no sessions |
+| `createIncrementalSolver()` | Fresh `IncrementalConstraintSolver`; uses native sessions where available and snapshot re-solving otherwise |
 | `close()` | Release the backend's runtime, such as a loaded Wasm module or the routes of an `AutoBackend`; a no-op for backends without one. Close solvers created from it first |
 
 | `SolverCapability` | Operation or construct advertised |
@@ -162,7 +164,9 @@ both the solver and the backend runtime.
 | `INTEGER_ARITHMETIC`, `REAL_ARITHMETIC`, `BITVECTORS` | Numeric expression families; whole-model support still applies |
 | `INCREMENTAL_OPTIMIZATION` | Optimize a per-call objective over active session assertions |
 | `FLOATING_POINT_REALS` | Real arithmetic under explicit `numericTolerance` consent |
-| `NONLINEAR_REAL_OBJECTIVES` | Nonlinear real optimization; no bundled route declares it |
+| `CONVEX_QP`, `CONVEX_MIQP` | Convex quadratic objectives over linear relations, without and with integers; `kotlin/direct` (exactly), `highs/native` and `highs/wasm` declare `CONVEX_QP` |
+| `NONCONVEX_QP`, `NONCONVEX_MIQP` | Any quadratic objective over linear relations, to global optimality; no bundled route declares them |
+| `NONLINEAR_REAL_OBJECTIVES` | Other nonlinear real optimization; no bundled route declares it |
 | `GLOBAL_CONSTRAINTS` | Structured constraints such as all-different; native handling or exact lowering depends on the route |
 
 See [Solvers and routes](solvers-and-routes.md) for actual descriptors and numeric subsets and [Platform availability](platform-availability.md) for supported execution environments.
@@ -191,6 +195,6 @@ See [Solvers and routes](solvers-and-routes.md) for actual descriptors and numer
 | `Fallback` (default) | Try ranked routes sequentially under one deadline; proceed after `UNKNOWN` or failure |
 | `Race(parallelism = 2)` | Run at most this positive number of routes at once under one deadline; the first proof wins and cancels the rest; otherwise retain the best incumbent without claiming optimality |
 
-The strategy's `route` is `fallback` or `race`. The backend advertises the union of delegated batch and assertion-session capabilities (currently excluding `INCREMENTAL_OPTIMIZATION` and `FLOATING_POINT_REALS`), and its `createSolver()` returns an `IncrementalConstraintSolver`. Successful answers identify the answering route; an empty eligible set throws `UnsupportedModelException`. If eligible attempts produce no answer, the result is `UNKNOWN` under `auto/fallback` or `auto/race`. Metadata lists skipped and failed routes. `solutions` uses the best eligible enumerating route, and `openSession` the best route with incremental assertions.
+The strategy's `route` is `fallback` or `race`. The backend advertises delegated batch capabilities plus assertion and optimization sessions (including `INCREMENTAL_OPTIMIZATION`, excluding `FLOATING_POINT_REALS`), and its `createSolver()` returns an `IncrementalConstraintSolver`. Successful answers identify the answering route; an empty eligible set throws `UnsupportedModelException`. If eligible attempts produce no answer, the result is `UNKNOWN` under `auto/fallback` or `auto/race`. Metadata lists skipped and failed routes. `solutions` uses the best eligible enumerating route, and sessions rank each active snapshot and follow the same fallback or race strategy. Native route sessions retain state between calls.
 
 For tuning ranking, extracting features and implementing backends, see [Backend SPI](spi.md). `ExperimentalKtConstraintsApi` is an error-level opt-in annotation for APIs whose shape may change without a deprecation cycle, including benchmark-driven ranking; callers must opt in deliberately.

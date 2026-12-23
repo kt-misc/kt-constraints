@@ -1,40 +1,104 @@
+@file:OptIn(io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi::class)
+
 package io.github.gciatto.ktconstraints.solve.highs
 
+import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
+import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.linear.approximate
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointOutcome
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointRun
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointStatus
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeSource
 
 /**
- * One run of the highs Wasm module. The solve is synchronous on the JavaScript thread, so nothing can interrupt it:
- * it ends at the time limit, and [interrupt] only prevents a run that has not started yet.
+ * One HiGHS Wasm run. Node owns a terminable worker; browsers run synchronously with the engine time limit.
  */
 internal class JsHighsRun(
     private val highs: dynamic,
-) : HighsRun {
+) : FloatingPointRun {
     private var interrupted = false
+    private val worker =
+        if (js(
+                "typeof process !== 'undefined' && process.versions && !!process.versions.node",
+            ) as Boolean
+        ) {
+            NodeHighsWorker()
+        } else {
+            null
+        }
 
     override suspend fun run(
-        program: LinearProgram,
+        program: QuadraticProgram,
         timeoutMillis: Long?,
-    ): HighsOutcome {
-        if (interrupted) return HighsOutcome(HighsStatus.INTERRUPTED, null)
-        val model: dynamic = highs.createModel(data(program))
+    ): FloatingPointOutcome {
+        val started = TimeSource.Monotonic.markNow()
+        if (interrupted) return FloatingPointOutcome(FloatingPointStatus.INTERRUPTED, null)
+        val linear = program.linear
+        val hessian = program.objective?.hessian.orEmpty()
+        val input = data(linear)
+        if (hessian.isNotEmpty()) input.hessian = hessian(program.columns.size, hessian)
+        val options: dynamic = js("({output_flag: false, mip_rel_gap: 0, mip_abs_gap: 0})")
+        val remaining = timeoutMillis?.let { (it - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0) }
+        remaining?.let { options.time_limit = it / MILLIS_PER_SECOND }
+        return when {
+            remaining == 0L -> FloatingPointOutcome(FloatingPointStatus.TIME_LIMIT, null)
+            worker == null -> runInline(program, input, options)
+            else -> runWorker(worker, program, input, options, remaining)
+        }
+    }
+
+    private suspend fun runWorker(
+        owned: NodeHighsWorker,
+        program: QuadraticProgram,
+        input: dynamic,
+        options: dynamic,
+        timeoutMillis: Long?,
+    ): FloatingPointOutcome {
+        val result =
+            if (timeoutMillis == null) {
+                owned.solve(input, options)
+            } else {
+                withTimeoutOrNull(timeoutMillis) { owned.solve(input, options) }
+            }
+        if (result == null) {
+            return FloatingPointOutcome(if (interrupted) FloatingPointStatus.INTERRUPTED else FloatingPointStatus.TIME_LIMIT, null)
+        }
+        val status = (result.status as Number).toInt()
+        val values = result.values
+        return FloatingPointOutcome(
+            HighsStatus.of(status),
+            if (values == null) null else List(program.columns.size) { (values[it] as Number).toDouble() },
+            "HiGHS model status $status",
+        )
+    }
+
+    private fun runInline(
+        program: QuadraticProgram,
+        input: dynamic,
+        options: dynamic,
+    ): FloatingPointOutcome {
+        val model: dynamic = highs.createModel(input)
         try {
-            val options: dynamic = js("({output_flag: false, mip_rel_gap: 0, mip_abs_gap: 0})")
-            timeoutMillis?.let { options.time_limit = it / MILLIS_PER_SECOND }
             model.options.set(options)
             model.run()
             val status = (model.getModelStatus() as Number).toInt()
             val primal = (model.info.get("primal_solution_status") as Number).toInt()
             val values =
                 if (primal == SOLUTION_FEASIBLE || status == HighsStatus.MODEL_EMPTY) {
-                    val found: dynamic = model.getSolution().colValue
-                    List(program.columns.size) { (found[it] as Number).toDouble() }
+                    if (program.columns.isEmpty()) {
+                        emptyList()
+                    } else {
+                        val found: dynamic = model.getSolution().colValue
+                        List(program.columns.size) { (found[it] as Number).toDouble() }
+                    }
                 } else {
                     null
                 }
-            return HighsOutcome(HighsStatus.of(status), values, "HiGHS model status $status")
+            return FloatingPointOutcome(HighsStatus.of(status), values, "HiGHS model status $status")
         } finally {
             model.dispose()
         }
@@ -42,6 +106,7 @@ internal class JsHighsRun(
 
     override fun interrupt() {
         interrupted = true
+        worker?.interrupt()
     }
 
     /** The program as highs' structured input, row-wise; strict rows never reach floating-point routes. */
@@ -85,6 +150,30 @@ internal class JsHighsRun(
         data.matrix = matrix
         data.integrality = program.columns.map { if (it.integer) 1 else 0 }.toTypedArray()
         return data
+    }
+
+    /** The upper triangle keyed `(i, j)`, `i ≤ j`, is the lower triangle by columns: column `i` holds rows `j`. */
+    private fun hessian(
+        dimension: Int,
+        upper: Map<Pair<Int, Int>, Rational>,
+    ): dynamic {
+        val columns = upper.entries.groupBy({ it.key.first }, { it.key.second to approximate(it.value) })
+        val starts = mutableListOf(0)
+        val indices = mutableListOf<Int>()
+        val values = mutableListOf<Double>()
+        for (column in 0 until dimension) {
+            columns[column].orEmpty().sortedBy { it.first }.forEach { (row, value) ->
+                indices += row
+                values += value
+            }
+            starts += indices.size
+        }
+        val result: dynamic = js("({format: 'triangular'})")
+        result.dimension = dimension
+        result.starts = starts.toTypedArray()
+        result.indices = indices.toTypedArray()
+        result.values = values.toTypedArray()
+        return result
     }
 
     private companion object {

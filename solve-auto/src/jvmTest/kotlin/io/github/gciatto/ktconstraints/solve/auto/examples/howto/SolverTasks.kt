@@ -12,6 +12,7 @@ import io.github.gciatto.ktconstraints.core.bitvector.operation.BitVecOperator
 import io.github.gciatto.ktconstraints.core.bitvector.operation.BitVecRelation
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.model.ConstraintScope
+import io.github.gciatto.ktconstraints.model.Objective
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverCapability
 import io.github.gciatto.ktconstraints.solve.auto.AutoBackend
@@ -123,7 +124,8 @@ internal suspend fun reoptimize(): Reoptimized =
         val goal = x * 2 + y
         KotlinBackend().createSolver().use { solver ->
             solver.openSession(buildModel()).use { session ->
-                val initial = session.maximize(goal)
+                val options = SolveOptions(timeoutMillis = 10_000)
+                val initial = session.optimize(Objective.Maximize(goal), options = options)
                 val checkpoint = session.push()
                 session.add(y ge 5)
                 val inFrame = session.maximize(goal)

@@ -68,11 +68,12 @@ real when `y` is. Division and remainder are not expression nodes.
 | `RealDifference` | `r - s` | Subtraction |
 | `RealNegation` | `-r` | Negation |
 | `RealScale` | `r * factor` | Multiplication by a constant rational |
+| `RealProduct` | `r * s`, `r.square()` | Exact product of two real expressions |
 | `RealEquality` | `r eq s`; `r neq s` negates it | Exact equality/disequality |
 | `RealLessThan` | `r lt s`, `r gt s` | Strict comparison |
 | `RealLessOrEqual` | `r le s`, `r ge s` | Non-strict comparison |
 
-Constant overloads accept `Rational`, `Int`, `Long`, `BigInteger`, `Double`, `Float` or kt-math `BigDecimal` (exact: its unscaled value over ten to its scale); floating-point literals denote the decimal they are written as (`r le 4.5` is `r ≤ 9/2`), never a binary approximation. Integer expressions on the other side are embedded exactly (`r + x`). There is no product of real variables. `minimize` and `maximize` also accept a real expression; such a real objective reports exact rational values (`realObjectiveValue`, `realBestBound`), and routes that cannot optimize it reject the model with `Unsupported real objective`.
+Constant overloads accept `Rational`, `Int`, `Long`, `BigInteger`, `Double`, `Float` or kt-math `BigDecimal` (exact: its unscaled value over ten to its scale); floating-point literals denote the decimal they are written as (`r le 4.5` is `r ≤ 9/2`), never a binary approximation. Integer expressions on the other side are embedded exactly (`r + x`). Real expressions also multiply (`r * s`, `r.square()`, and `x * r` with an integer `x`); such products are exact symbolic expressions, and backends outside their fragment reject them. `minimize` and `maximize` also accept a real expression; such a real objective reports exact rational values (`realObjectiveValue`, `realBestBound`), and routes that cannot optimize it reject the model with `Unsupported real objective`.
 
 ## Bit-vector expressions and relations
 

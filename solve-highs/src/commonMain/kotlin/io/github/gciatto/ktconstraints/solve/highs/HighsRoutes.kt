@@ -9,10 +9,16 @@ object HighsRoutes {
         setOf(
             SolverCapability.SATISFACTION,
             SolverCapability.OPTIMIZATION,
+            SolverCapability.INCREMENTAL_ASSERTIONS,
+            SolverCapability.INCREMENTAL_OPTIMIZATION,
             SolverCapability.INTEGER_ARITHMETIC,
             SolverCapability.REAL_ARITHMETIC,
             SolverCapability.FLOATING_POINT_REALS,
+            SolverCapability.CONVEX_QP,
         )
+
+    /** `highs/direct`: the HiGHS C API on the JVM through JNA. */
+    val DIRECT: SolverDescriptor = SolverDescriptor("highs", "direct", CAPABILITIES)
 
     /** `highs/native`: the HiGHS C API on Kotlin/Native, loaded at run time. */
     val NATIVE: SolverDescriptor = SolverDescriptor("highs", "native", CAPABILITIES)

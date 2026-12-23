@@ -20,6 +20,8 @@ typedef void HighsCallback(int type, const char *message, const void *out, void 
         const double *cc, const double *cl, const double *cu, const double *rl, const double *ru, \
         const HighsInt *as, const HighsInt *ai, const double *av, const HighsInt *in), \
         (h, nc, nr, nz, f, s, o, cc, cl, cu, rl, ru, as, ai, av, in)) \
+    F(HighsInt, Highs_passHessian, (void *h, HighsInt d, HighsInt nz, HighsInt f, const HighsInt *s, const HighsInt *i, \
+        const double *v), (h, d, nz, f, s, i, v)) \
     F(HighsInt, Highs_run, (void *h), (h)) \
     F(HighsInt, Highs_getModelStatus, (const void *h), (h)) \
     F(HighsInt, Highs_getSolution, (const void *h, double *cv, double *cd, double *rv, double *rd), (h, cv, cd, rv, rd)) \
@@ -65,9 +67,12 @@ static void khs_interrupt(int type, const char *message, const void *out, void *
     if (in && user && *(volatile int *) user) *(int *) in = 1;
 }
 
-/** Makes HiGHS poll [flag] in its simplex, interior-point and MIP loops; returns false when it cannot. */
+/** Makes HiGHS poll [flag] in its simplex, interior-point, MIP and (from 1.16) QP loops; false when it cannot. */
 static inline bool khs_watch(void *highs, int *flag) {
     if (Highs_setCallback(highs, khs_interrupt, flag) != 0) return false;
     /* kHighsCallbackSimplexInterrupt, kHighsCallbackIpmInterrupt, kHighsCallbackMipInterrupt */
-    return Highs_startCallback(highs, 1) == 0 && Highs_startCallback(highs, 2) == 0 && Highs_startCallback(highs, 6) == 0;
+    bool watched = Highs_startCallback(highs, 1) == 0 && Highs_startCallback(highs, 2) == 0 && Highs_startCallback(highs, 6) == 0;
+    /* kHighsCallbackQpInterrupt: rejected by HiGHS before 1.16, whose QP solver cannot be interrupted. */
+    (void) Highs_startCallback(highs, 11);
+    return watched;
 }

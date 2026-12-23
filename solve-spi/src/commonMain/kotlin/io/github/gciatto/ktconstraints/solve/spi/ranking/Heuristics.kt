@@ -75,7 +75,18 @@ object Heuristics {
             if (features.usesReals) add(SolverCapability.REAL_ARITHMETIC)
             if (features.usesBitVectors) add(SolverCapability.BITVECTORS)
             if (features.globals.isNotEmpty()) add(SolverCapability.GLOBAL_CONSTRAINTS)
-            if (features.realObjective && features.objective == ObjectiveKind.NONLINEAR) add(SolverCapability.NONLINEAR_REAL_OBJECTIVES)
+            when (features.problemClass) {
+                ProblemClass.QUADRATIC_PROGRAM ->
+                    add(
+                        if (features.convexObjective) SolverCapability.CONVEX_QP else SolverCapability.NONCONVEX_QP,
+                    )
+                ProblemClass.MIXED_INTEGER_QUADRATIC_PROGRAM ->
+                    add(if (features.convexObjective) SolverCapability.CONVEX_MIQP else SolverCapability.NONCONVEX_MIQP)
+                else ->
+                    if (features.realObjective && features.objective in setOf(ObjectiveKind.QUADRATIC, ObjectiveKind.NONLINEAR)) {
+                        add(SolverCapability.NONLINEAR_REAL_OBJECTIVES)
+                    }
+            }
         }
 
     @Suppress("CyclomaticComplexMethod", "MagicNumber") // One row per (problem class, paradigm) pair of the table.
@@ -106,7 +117,14 @@ object Heuristics {
                     CP -> Score(0.5, "$CP handles linear integer models")
                     else -> Score(0.0, "$SMT handles linear integer models")
                 }
-            ProblemClass.NONLINEAR_INTEGER ->
+            ProblemClass.QUADRATIC_PROGRAM, ProblemClass.MIXED_INTEGER_QUADRATIC_PROGRAM ->
+                when (paradigm) {
+                    MIP -> Score(1.0, "$MIP optimizes quadratic objectives over linear relations")
+                    SMT -> Score(0.5, "$SMT optimizes non-linear real arithmetic")
+                    else -> Score(-1.0, "$paradigm lacks real arithmetic")
+                }
+            // shortcut: direct BQPs use nonlinear scores; Portfolio ranks linearized MIP models separately. Revisit joint ranking.
+            ProblemClass.BINARY_QUADRATIC_PROGRAM, ProblemClass.NONLINEAR_INTEGER ->
                 when (paradigm) {
                     CP -> Score(1.0, "$CP propagates products natively")
                     SMT -> Score(0.5, "$SMT handles non-linear integers")

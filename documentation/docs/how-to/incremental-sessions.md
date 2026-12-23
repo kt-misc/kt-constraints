@@ -2,7 +2,7 @@
 
 ## 1. Start from a satisfaction model
 
-Choose a route with `INCREMENTAL_ASSERTIONS`; Z3 and the pure-Kotlin route support sessions on JVM, JS and Native.
+Every implemented route exposes `INCREMENTAL_ASSERTIONS` and `INCREMENTAL_OPTIMIZATION`. Runtime availability and model support still apply.
 Kotlin's `IncrementalConstraintSolver.openSession(model)` opens a session over the model's
 variables and assertions. Java and TypeScript expose `solver.openSession(model)`.
 Use `session.check()` for satisfaction and `session.minimize(expr)` or `session.maximize(expr)` for optimization (section 4).
@@ -60,7 +60,7 @@ native domain propagation. See [solving modes](../explanation/solving-modes.md).
 
 ## 4. Re-optimize as the session changes
 
-Routes with `INCREMENTAL_OPTIMIZATION` (the pure-Kotlin route and Z3) optimize the active assertions on demand:
+Routes with `INCREMENTAL_OPTIMIZATION` optimize the active assertions on demand:
 `session.minimize(expression, assumptions, timeoutMillis)` and `session.maximize(...)` for integer or real
 expressions in Kotlin and Java; `minimize`, `maximize`,
 `minimizeReal` and `maximizeReal` in TypeScript. `session.check(...)` is the satisfaction counterpart, and
@@ -87,12 +87,12 @@ when a limit stops it, `INFEASIBLE`, `UNBOUNDED` or `UNKNOWN`.
     --8<-- "interop-js/src/test/typescript/examples/howto-session.mts:session-optimization"
     ```
 
-The pure-Kotlin route keeps its work between calls. Integer objectives over models with logic or globals are searched
-on the session's own SAT engine, with every objective bound passed as an assumption, so learned clauses and compiled
-definitions carry over to later checks and optimizations. Linear models, and every real objective, are optimized
-exactly by branch and bound over the current assertions, starting afresh from a floating-point guess on each call:
-keeping the exact tableau between calls was measured to be slower, since exact pivots from a warm basis carry large
-fractions. Z3 optimizes on the session's own context: its optimizer sees the active assertions, and attained optima and unattained bounds are
-confirmed by plain checks of the session's solver, as batch solves do. Unboundedness uses the optimizer's claim. A non-linear real objective is rejected, as in
-batch solving.
+Pass `SolveOptions` to `check(assumptions, options)` or `optimize(objective, assumptions, options)` for the same timeout, solution limit, backend tuning and numeric tolerance as batch solving. Floating-point real routes require `numericTolerance`; checks clear any objective inherited from the source model. Existing timeout overloads remain available.
 
+Java offers these overloads on `BlockingSession`, including `checkAsync` and `optimizeAsync`. TypeScript offers `checkWithOptions`, `minimizeWithOptions`, `maximizeWithOptions`, `minimizeRealWithOptions` and `maximizeRealWithOptions`; each accepts an options object after the assumptions array.
+
+Kotlin retains its compiled SAT definitions and learned clauses for native checks and integer search. Linear and convex quadratic optimization, including mixed-integer QP, solve a snapshot through the batch path. Calls with additional execution options also use that path. Z3 retains its native context for ordinary checks and optimization; real products and additional execution options use its batch path, with the same evidence restrictions as ordinary solving.
+
+CP-SAT, Choco, SCIP/HiGHS through OR-Tools, HiGHS Wasm/Native, ojAlgo and MiniZinc keep the assertion stack and declarations but re-solve a snapshot on every call. They retain no learned search state and return no assumption core.
+
+`AutoBackend` ranks the active snapshot on every call, retaining native route sessions where eligible and following the configured batch fallback or race strategy with the remaining deadline. Results identify the answering route and include skipped or failed routes in metadata.

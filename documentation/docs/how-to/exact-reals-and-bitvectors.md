@@ -41,8 +41,8 @@ solver and backend closed in `finally`. TypeScript real values return as exact r
 Kotlin and Java mix integer and real expressions directly: `x + y` and `x.plus(y)` read the integer
 expression `x` as a real when `y` is real, the same as `x.asRealExpr() + y`. C (`toReal`) and TypeScript
 (`toReal()` or `asRealExpression(...)`) convert explicitly, because JavaScript numbers cannot tell integers from reals. Multiply real
-expressions by rational constants; products of real variables are not offered by the
-linear real API. Real variables are unbounded; add inequalities when you need bounds.
+expressions by rational constants, or by each other (`x * y`, `x.square()`): products are exact, but backends that
+handle only linear real arithmetic reject them. Real variables are unbounded; add inequalities when you need bounds.
 Objectives may be integer or real expressions; see [solve LP and MILP models](linear-programs.md).
 
 ## Model fixed-width wrapping arithmetic

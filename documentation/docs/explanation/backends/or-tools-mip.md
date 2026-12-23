@@ -44,3 +44,9 @@ The default ranking favors MIP for linear integer optimization, but the recorded
 ## How to use it directly
 
 [Choose a solver](../../how-to/choose-a-solver.md) quotes a tested Z3 registry example that you can adapt by registering this backend. [Optimize](../../how-to/optimize.md) explains result evidence and [set limits and cancel](../../how-to/limits-and-cancellation.md) covers the HiGHS interruption restriction. Check support with the same options you pass to execution.
+
+Shared running-search contracts check both integer models and real-objective mixed-integer models under a
+300 ms caller timeout. SCIP additionally checks cancellation and dedicated worker exit. Only the CPU interruption
+latency check is disabled for OR-Tools HiGHS, with its upstream limitation recorded in the test name; solver
+closure must still unblock stream consumption promptly. See
+[route guarantees](../../how-to/limits-and-cancellation.md#route-guarantees).

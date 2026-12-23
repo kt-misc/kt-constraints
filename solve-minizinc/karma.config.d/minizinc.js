@@ -19,6 +19,9 @@ config.set({
     failOnFailingTestSuite: true,
     failOnEmptyTestSuite: true,
     browserConsoleLogOptions: { level: 'debug', terminal: true },
+    // Kotest reports a spec's tests when the spec ends, and the MiniZinc session contracts keep one spec busy for
+    // minutes: without this, Karma takes 30 s without a message for a lost browser.
+    browserNoActivityTimeout: 600000,
 });
 // The Kotlin reporter drops browser output emitted outside a test; keep all of it for diagnosis.
 const consoleLog = path.join(process.cwd(), 'browser-console.log');

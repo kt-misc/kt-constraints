@@ -1,11 +1,12 @@
 package io.github.gciatto.ktconstraints.solve.auto
-
 import io.github.gciatto.ktconstraints.core.integer.IntVar
 import io.github.gciatto.ktconstraints.model.ConstraintModel
+import io.github.gciatto.ktconstraints.model.Objective
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverCapability
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.assignment.Assignment
+import io.github.gciatto.ktconstraints.solve.incremental.CheckStatus
 import io.github.gciatto.ktconstraints.solve.kotlin.KotlinBackend
 import io.github.gciatto.ktconstraints.solve.result.SolveResult
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
@@ -16,7 +17,9 @@ import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelExcep
 import io.github.gciatto.ktconstraints.solve.spi.ranking.RankingPolicy
 import io.github.gciatto.ktconstraints.solve.spi.withSolver
 import io.github.gciatto.ktconstraints.test.solve.differentialContract
-import io.github.gciatto.ktconstraints.test.solve.incrementalContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalBackendContract
+import io.github.gciatto.ktconstraints.test.solve.incrementalInterruptionContract
+import io.github.gciatto.ktconstraints.test.solve.interruptionContract
 import io.github.gciatto.ktconstraints.test.solve.linearProgrammingContract
 import io.github.gciatto.ktconstraints.test.solve.solverContract
 import io.kotest.assertions.throwables.shouldThrow
@@ -27,6 +30,9 @@ import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import org.gciatto.kt.math.BigInteger
 import kotlin.time.TimeSource
 
@@ -77,9 +83,92 @@ class AutoBackendSpec :
             auto.withSolver { it.solve(model) }
         }
 
+        test("sessions/race-preserves-frame-edits-and-skipped-route-metadata") {
+            val log = AutoLog()
+            val auto =
+                AutoBackend(
+                    listOf(ScriptedBackend("missing", 0, log, available = false, script = unknown), KotlinBackend()),
+                    AutoStrategy.Race(2),
+                    RankingPolicy.REGISTRATION_ORDER,
+                )
+            auto.createSolver().use { solver ->
+                solver.openSession(satisfaction).use { session ->
+                    val frame = session.push()
+                    session.add(x(satisfaction) le 4)
+                    val result = session.optimize(Objective.Maximize(x(satisfaction)), emptyList(), SolveOptions(timeoutMillis = 10_000))
+                    result.status shouldBe SolveStatus.OPTIMAL
+                    result.objectiveValue shouldBe BigInteger.of(4)
+                    result.descriptor.id shouldBe "kotlin/direct"
+                    result.metadata.messages.joinToString() shouldContain "missing/direct"
+                    session.popTo(frame)
+                    session.optimize(Objective.Maximize(x(satisfaction))).objectiveValue shouldBe BigInteger.of(9)
+                }
+            }
+        }
+
+        test("sessions/fallback-follows-snapshot-and-preserves-route-diagnostics") {
+            val log = AutoLog()
+            val auto =
+                AutoBackend(
+                    listOf(ScriptedBackend("unknown", 0, log, script = unknown), KotlinBackend()),
+                    policy = RankingPolicy.REGISTRATION_ORDER,
+                )
+            auto.createSolver().use { solver ->
+                solver.openSession(satisfaction).use { session ->
+                    val result =
+                        session.optimize(
+                            Objective
+                                .Maximize(x(satisfaction)),
+                            emptyList(),
+                            SolveOptions.DEFAULT,
+                        )
+                    result.status shouldBe SolveStatus.OPTIMAL
+                    result.descriptor.id shouldBe "kotlin/direct"
+                    result.metadata.messages.joinToString() shouldContain "unknown/direct"
+                    session.check(emptyList(), SolveOptions.DEFAULT).status shouldBe
+                        CheckStatus.SATISFIABLE
+                }
+            }
+            (SolverCapability.INCREMENTAL_OPTIMIZATION in auto.descriptor.capabilities) shouldBe true
+        }
+
         include(solverContract(realObjectives = true) { AutoBackend(listOf(KotlinBackend())).createSolver() })
+
+        include(
+            incrementalBackendContract(
+                floatingPoint = false,
+                globals = true,
+                quadratic = true,
+                mixedInteger = true,
+            ) {
+                AutoBackend(listOf(KotlinBackend()))
+            },
+        )
+        include(incrementalInterruptionContract { AutoBackend(listOf(KotlinBackend())).createSolver() })
+        include(
+            interruptionContract(family = "integer-race") {
+                AutoBackend(listOf(KotlinBackend()), AutoStrategy.Race(1)).createSolver()
+            },
+        )
+        for (strategy in listOf(AutoStrategy.Fallback, AutoStrategy.Race(2))) {
+            test("auto/$strategy/close-cancels-batch-search-and-joins-routes") {
+                val log = AutoLog()
+                val routes = List(2) { ScriptedBackend("waiting$it", 60_000, log, script = unknown) }
+                AutoBackend(routes, strategy).createSolver().use { solver ->
+                    coroutineScope {
+                        val running = async { solver.solve(satisfaction) }
+                        delay(200)
+                        running.isCompleted shouldBe false
+                        solver.close()
+                        running.join()
+                        running.isCancelled shouldBe true
+                        log.running shouldBe 0
+                    }
+                }
+            }
+        }
+
         include(linearProgrammingContract { AutoBackend(listOf(KotlinBackend())).createSolver() })
-        include(incrementalContract { AutoBackend(listOf(KotlinBackend())).createSolver() })
         include(differentialContract("auto/kotlin") { AutoBackend(listOf(KotlinBackend())).createSolver() })
 
         test("auto/descriptor-names-the-strategy-and-delegated-capabilities") {
@@ -88,7 +177,8 @@ class AutoBackendSpec :
             AutoBackend(listOf(scripted)).descriptor.id shouldBe "auto/fallback"
             val race = AutoBackend(listOf(scripted), AutoStrategy.Race(3))
             race.descriptor.id shouldBe "auto/race"
-            race.descriptor.capabilities shouldBe scripted.descriptor.capabilities
+            race.descriptor.capabilities shouldBe scripted.descriptor.capabilities +
+                setOf(SolverCapability.INCREMENTAL_ASSERTIONS, SolverCapability.INCREMENTAL_OPTIMIZATION)
             AutoBackend(listOf(KotlinBackend())).descriptor.capabilities shouldContain SolverCapability.INCREMENTAL_ASSERTIONS
         }
 

@@ -15,5 +15,5 @@ import kotlin.jvm.JvmOverloads
 @JvmOverloads
 fun loadAutoBackend(
     strategy: AutoStrategy = AutoStrategy.Fallback,
-    policy: RankingPolicy = RankingPolicy.REGISTRATION_ORDER,
+    policy: RankingPolicy = BenchmarkRanking.policy,
 ): AutoBackend = runBlocking { AutoBackend.load(strategy, policy) }

@@ -4,6 +4,8 @@ import io.github.gciatto.ktconstraints.core.bool.BoolExpr
 import io.github.gciatto.ktconstraints.core.evaluation.GroundEvaluator
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.model.Objective
+import io.github.gciatto.ktconstraints.solve.ConstraintSolver
+import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.assignment.project
 import io.github.gciatto.ktconstraints.solve.incremental.CheckResult
@@ -15,9 +17,12 @@ import io.github.gciatto.ktconstraints.solve.result.SolveResult
 import io.github.gciatto.ktconstraints.solve.result.TerminationReason
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
 import io.github.gciatto.ktconstraints.solve.spi.exception.UnsupportedModelException
+import io.github.gciatto.ktconstraints.solve.spi.incremental.SessionModels
+import io.github.gciatto.ktconstraints.solve.spi.incremental.asCheckResult
 import io.github.gciatto.ktconstraints.solve.spi.managed.CheckpointStack
 import io.github.gciatto.ktconstraints.solve.z3.port.Z3Owner
 import io.github.gciatto.ktconstraints.solve.z3.port.Z3Port
+import io.github.gciatto.ktconstraints.solve.z3.translation.Z3NonRationalValue
 import io.github.gciatto.ktconstraints.solve.z3.translation.Z3Support
 import io.github.gciatto.ktconstraints.solve.z3.translation.Z3Translation
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,6 +36,7 @@ internal class Z3Session<T>(
     private val model: ConstraintModel,
     override val descriptor: SolverDescriptor,
     private val owner: Z3Owner<T>,
+    private val batch: ConstraintSolver,
     private val onClosed: (Z3Session<T>) -> Unit,
 ) : IncrementalSession {
     private val busy = AtomicBoolean(false)
@@ -102,11 +108,14 @@ internal class Z3Session<T>(
 
     override suspend fun check(
         assumptions: List<BoolExpr>,
-        timeoutMillis: Long?,
+        options: SolveOptions,
     ): CheckResult {
-        require(timeoutMillis == null || timeoutMillis >= 0) { "Timeout must be non-negative" }
+        val timeoutMillis = options.timeoutMillis
         return exclusive {
             requireAccepted(assumptions)
+            if (options != SolveOptions(timeoutMillis = timeoutMillis)) {
+                return@exclusive asCheckResult(batch.solve(snapshot(assumptions, null), options))
+            }
             if (timeoutMillis == 0L) {
                 CheckResult(CheckStatus.UNKNOWN, null, descriptor, TerminationReason.TIMEOUT)
             } else {
@@ -124,11 +133,16 @@ internal class Z3Session<T>(
     override suspend fun optimize(
         objective: Objective,
         assumptions: List<BoolExpr>,
-        timeoutMillis: Long?,
+        options: SolveOptions,
     ): SolveResult {
-        require(timeoutMillis == null || timeoutMillis >= 0) { "Timeout must be non-negative" }
+        val timeoutMillis = options.timeoutMillis
         return exclusive {
             requireAccepted(assumptions)
+            if (options != SolveOptions(timeoutMillis = timeoutMillis) ||
+                Z3Support.hasRealProduct(frames.flatten() + assumptions + objective.expression)
+            ) {
+                return@exclusive batch.solve(snapshot(assumptions, objective), options)
+            }
             val optimizer =
                 Z3SessionOptimizer(
                     translation,
@@ -142,11 +156,15 @@ internal class Z3Session<T>(
                 )
             val call: suspend () -> SolveResult = {
                 owner.confined { port ->
-                    try {
-                        optimizer.run(port)
-                    } catch (inconclusive: Z3SessionOptimizer.Unconfirmed) {
-                        optimizer.unconfirmed(inconclusive.reason)
-                    }
+                    val result =
+                        try {
+                            optimizer.run(port)
+                        } catch (inconclusive: Z3SessionOptimizer.Unconfirmed) {
+                            optimizer.unconfirmed(inconclusive.reason)
+                        } catch (value: Z3NonRationalValue) {
+                            optimizer.unconfirmed(requireNotNull(value.message))
+                        }
+                    if (owner.isClosed) optimizer.result(null, TerminationReason.CANCELLED) else result
                 }
             }
             if (timeoutMillis == null) {
@@ -158,8 +176,20 @@ internal class Z3Session<T>(
         }
     }
 
+    private fun snapshot(
+        assumptions: List<BoolExpr>,
+        objective: Objective?,
+    ): ConstraintModel =
+        SessionModels.of(
+            model,
+            declarations.flatten(),
+            frames.first().drop(model.constraints.size) + frames.drop(1).flatten() + assumptions,
+            objective,
+        )
+
     override fun close() {
         if (owner.isClosed) return
+        batch.close()
         owner.close()
         onClosed(this)
     }
@@ -196,6 +226,8 @@ internal class Z3Session<T>(
                 }
                 CheckStatus.UNKNOWN -> unknown(outcome.reason, timeoutMillis, started)
             }
+        } catch (value: Z3NonRationalValue) {
+            return unknown(requireNotNull(value.message), timeoutMillis, started)
         } finally {
             if (!owner.isClosed) port.pop(1)
         }

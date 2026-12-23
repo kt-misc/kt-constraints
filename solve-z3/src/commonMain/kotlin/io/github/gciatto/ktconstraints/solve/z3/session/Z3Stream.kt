@@ -25,6 +25,8 @@ import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
 import io.github.gciatto.ktconstraints.solve.z3.port.Z3Owner
 import io.github.gciatto.ktconstraints.solve.z3.port.Z3Port
+import io.github.gciatto.ktconstraints.solve.z3.translation.Z3NonRationalValue
+import io.github.gciatto.ktconstraints.solve.z3.translation.Z3Support
 import io.github.gciatto.ktconstraints.solve.z3.translation.Z3Translation
 import kotlinx.coroutines.withTimeoutOrNull
 import org.gciatto.kt.math.BigInteger
@@ -50,7 +52,15 @@ internal class Z3Stream<T>(
     private var emitted = 0
     private val messages = mutableListOf<String>()
 
-    override suspend fun readNext(): SolutionEvent {
+    override suspend fun readNext(): SolutionEvent =
+        try {
+            nextEvent()
+        } catch (value: Z3NonRationalValue) {
+            val reason = requireNotNull(value.message)
+            candidate?.let { settle(it, null, unknownReason(reason)) } ?: unknown(reason)
+        }
+
+    private suspend fun nextEvent(): SolutionEvent {
         // A settled completion needs no port, which may still be busy with a call the watchdog abandoned.
         settled?.let { return it }
         val budget = options.timeoutMillis ?: return owner.confined { step(it) }
@@ -134,8 +144,10 @@ internal class Z3Stream<T>(
                     }
                 }
                 CheckStatus.SATISFIABLE -> {
-                    // shortcut: unboundedness is the optimizer's claim; a ray certificate would need the linear structure.
                     if (optimum.infinity != Rational.ZERO) {
+                        Z3Support.unconfirmedUnboundedness(model.constraints + expression)?.let { reason ->
+                            return best?.let { settle(it, null, unknownReason(reason)) } ?: unknown(reason)
+                        }
                         return SolveCompleted(SolveResult(SolveStatus.UNBOUNDED, null, descriptor, metadata = SolveMetadata(messages)))
                     }
                     val found = read(translation, expression)
@@ -225,7 +237,7 @@ internal class Z3Stream<T>(
         bound: Rational?,
         reason: TerminationReason,
     ): SolutionEvent {
-        if (found == null) return complete(reason)
+        if (found == null) return complete(reason, proven = false)
         val value = requireNotNull(found.realObjectiveValue)
         val optimal = reason == TerminationReason.COMPLETED && bound == value
         emitted++

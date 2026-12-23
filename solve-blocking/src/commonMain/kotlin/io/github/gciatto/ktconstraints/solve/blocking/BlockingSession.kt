@@ -6,6 +6,7 @@ import io.github.gciatto.ktconstraints.core.integer.IntExpr
 import io.github.gciatto.ktconstraints.core.integer.IntVar
 import io.github.gciatto.ktconstraints.core.real.RealExpr
 import io.github.gciatto.ktconstraints.model.Objective
+import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.incremental.CheckResult
 import io.github.gciatto.ktconstraints.solve.incremental.Checkpoint
@@ -104,6 +105,19 @@ expect class BlockingSession : AutoCloseable {
         objective: Objective,
         assumptions: List<BoolExpr> = emptyList(),
         timeoutMillis: Long? = null,
+    ): SolveResult
+
+    /** Checks with batch execution options. */
+    fun check(
+        assumptions: List<BoolExpr>,
+        options: SolveOptions,
+    ): CheckResult
+
+    /** Optimizes with batch execution options. */
+    fun optimize(
+        objective: Objective,
+        assumptions: List<BoolExpr>,
+        options: SolveOptions,
     ): SolveResult
 
     override fun close()

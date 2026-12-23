@@ -17,6 +17,7 @@ import io.github.gciatto.ktconstraints.solve.z3.capi.Z3_get_bool_value
 import io.github.gciatto.ktconstraints.solve.z3.capi.Z3_get_error_code
 import io.github.gciatto.ktconstraints.solve.z3.capi.Z3_get_error_msg
 import io.github.gciatto.ktconstraints.solve.z3.capi.Z3_get_numeral_string
+import io.github.gciatto.ktconstraints.solve.z3.capi.Z3_is_algebraic_number
 import io.github.gciatto.ktconstraints.solve.z3.capi.Z3_is_eq_ast
 import io.github.gciatto.ktconstraints.solve.z3.capi.Z3_is_numeral_ast
 import io.github.gciatto.ktconstraints.solve.z3.capi.Z3_mk_add
@@ -319,9 +320,7 @@ internal class NativeZ3Port(
                     try {
                         val (infinity, value, epsilon) =
                             List(OPTIMUM_PARTS) {
-                                exactRational(
-                                    checked(Z3_get_numeral_string(context, Z3_ast_vector_get(context, vector, it.toUInt())))?.toKString(),
-                                )
+                                rational(checkNotNull(checked(Z3_ast_vector_get(context, vector, it.toUInt()))))
                             }
                         Z3Optimum(Z3Outcome(CheckStatus.SATISFIABLE), infinity, value, epsilon)
                     } finally {
@@ -347,10 +346,17 @@ internal class NativeZ3Port(
     override fun intValue(term: Z3_ast): BigInteger =
         BigInteger.of(checkNotNull(checked(Z3_get_numeral_string(context, evaluate(term)))).toKString())
 
-    override fun realValue(term: Z3_ast): Rational {
-        val value = evaluate(term)
-        return exactRational(if (Z3_is_numeral_ast(context, value)) checked(Z3_get_numeral_string(context, value))?.toKString() else null)
-    }
+    override fun realValue(term: Z3_ast): Rational = rational(evaluate(term))
+
+    /** Reject root objects before numeral extraction: the C API cannot encode them as exact rationals. */
+    private fun rational(value: Z3_ast): Rational =
+        exactRational(
+            if (!checked(Z3_is_algebraic_number(context, value)) && checked(Z3_is_numeral_ast(context, value))) {
+                checked(Z3_get_numeral_string(context, value))?.toKString()
+            } else {
+                null
+            },
+        )
 
     override fun bitVecValue(term: Z3_ast): BigInteger =
         BigInteger.of(checkNotNull(checked(Z3_get_numeral_string(context, evaluate(term)))).toKString())

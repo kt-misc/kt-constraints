@@ -24,10 +24,16 @@ class CheckResultSpec :
             shouldThrow<IllegalArgumentException> { CheckResult(it, Assignment.empty(), descriptor) }
         }
 
-        withTests(nameFn = { "check/proof-requires-completion/$it" }, listOf(CheckStatus.SATISFIABLE, CheckStatus.UNSATISFIABLE)) {
+        test("check/unsatisfiability-requires-completion") {
             val descriptor = SolverDescriptor("example", "direct", emptySet())
-            val assignment = if (it == CheckStatus.SATISFIABLE) Assignment.empty() else null
-            shouldThrow<IllegalArgumentException> { CheckResult(it, assignment, descriptor, TerminationReason.TIMEOUT) }
+            shouldThrow<IllegalArgumentException> { CheckResult(CheckStatus.UNSATISFIABLE, null, descriptor, TerminationReason.TIMEOUT) }
+        }
+
+        test("check/a-witness-survives-interruption") {
+            val descriptor = SolverDescriptor("example", "direct", emptySet())
+            val result = CheckResult(CheckStatus.SATISFIABLE, Assignment.empty(), descriptor, TerminationReason.TIMEOUT)
+            result.status shouldBe CheckStatus.SATISFIABLE
+            result.terminationReason shouldBe TerminationReason.TIMEOUT
         }
 
         test("check/only-unsatisfiable-results-carry-a-detached-core") {

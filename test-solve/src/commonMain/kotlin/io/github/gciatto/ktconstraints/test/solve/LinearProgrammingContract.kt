@@ -22,14 +22,19 @@ import io.kotest.matchers.shouldNotBe
  * every known optimum exactly, with assignments validated independently against constraints and objective.
  * Floating-point routes run under [tolerance]: optima must match within a relative `1e-6`, the reported objective
  * must equal the objective of the returned values exactly, and strict inequalities must be rejected. Routes that do
+ * [cancellationUnsupported] documents an upstream engine interruption limitation. Routes that do
  * not yet optimize mixed-integer programs pass `mixedInteger = false` and must reject them.
  */
 fun linearProgrammingContract(
     tolerance: NumericTolerance? = null,
     mixedInteger: Boolean = true,
+    cancellationUnsupported: String? = null,
     create: () -> ConstraintSolver,
 ) = funSpec {
     val options = if (tolerance == null) SolveOptions.DEFAULT else SolveOptions(numericTolerance = tolerance)
+    if (mixedInteger) {
+        include(interruptionContract(cancellationUnsupported, "milp", options, { interruptionModel("milp") }, create = create))
+    }
     withTests(nameFn = { "linear-contract/${it.name}" }, LINEAR_CASES) { case ->
         val model = ConstraintModel.of(case.build)
         if (!mixedInteger && case.name.startsWith("milp/")) {
@@ -74,12 +79,12 @@ fun linearProgrammingContract(
     }
 }
 
-private fun absolute(value: Rational): Rational = if (value < Rational.ZERO) -value else value
+internal fun absolute(value: Rational): Rational = if (value < Rational.ZERO) -value else value
 
 /** `1e-6 · max(1, |value|)`. */
-private fun relative(value: Rational): Rational = Rational.of(1, 1_000_000) * maxOf(Rational.ONE, absolute(value))
+internal fun relative(value: Rational): Rational = Rational.of(1, 1_000_000) * maxOf(Rational.ONE, absolute(value))
 
-private fun validateObjective(
+internal fun validateObjective(
     model: ConstraintModel,
     result: SolveResult,
 ) {
@@ -88,7 +93,7 @@ private fun validateObjective(
     result.realObjectiveValue shouldBe GroundEvaluator.evaluate(objective, assignment)
 }
 
-private fun validate(
+internal fun validate(
     model: ConstraintModel,
     result: SolveResult,
 ) {

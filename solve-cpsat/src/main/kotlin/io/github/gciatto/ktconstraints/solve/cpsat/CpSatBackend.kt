@@ -69,6 +69,8 @@ class CpSatBackend
                     setOf(
                         SolverCapability.SATISFACTION,
                         SolverCapability.OPTIMIZATION,
+                        SolverCapability.INCREMENTAL_ASSERTIONS,
+                        SolverCapability.INCREMENTAL_OPTIMIZATION,
                         SolverCapability.ENUMERATION,
                         SolverCapability.INTEGER_ARITHMETIC,
                         SolverCapability.GLOBAL_CONSTRAINTS,

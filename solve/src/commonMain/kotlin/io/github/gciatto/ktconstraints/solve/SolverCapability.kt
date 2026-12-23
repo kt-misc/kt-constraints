@@ -23,10 +23,23 @@ enum class SolverCapability {
     FLOATING_POINT_REALS,
 
     /**
-     * Optimizing a real objective that is not linear, such as a quadratic one built from products of variables. No
-     * bundled route offers it yet; models that need it are rejected before any route runs, naming this requirement.
+     * Optimizing a real objective that is neither linear nor a quadratic program's objective, such as a cubic one or a
+     * quadratic one under non-linear constraints. No bundled route offers it; models that need it are rejected before
+     * any route runs, naming this requirement.
      */
     NONLINEAR_REAL_OBJECTIVES,
+
+    /** Minimizing a convex, or maximizing a concave, quadratic objective over linear relations on reals. */
+    CONVEX_QP,
+
+    /** As [CONVEX_QP], with integer variables too. */
+    CONVEX_MIQP,
+
+    /** Optimizing any quadratic objective over linear relations on reals, to global optimality. */
+    NONCONVEX_QP,
+
+    /** As [NONCONVEX_QP], with integer variables too. */
+    NONCONVEX_MIQP,
 
     /** Optimizing an objective over an incremental session's active assertions, call after call. */
     INCREMENTAL_OPTIMIZATION,

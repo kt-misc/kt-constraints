@@ -6,6 +6,7 @@ import io.github.gciatto.ktconstraints.core.integer.IntExpr
 import io.github.gciatto.ktconstraints.core.integer.IntVar
 import io.github.gciatto.ktconstraints.core.real.RealExpr
 import io.github.gciatto.ktconstraints.model.Objective
+import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.incremental.CheckResult
 import io.github.gciatto.ktconstraints.solve.incremental.Checkpoint
@@ -113,6 +114,32 @@ actual class BlockingSession internal constructor(
         assumptions: List<BoolExpr> = emptyList(),
         timeoutMillis: Long? = null,
     ): CompletableFuture<SolveResult> = scope.future { session.optimize(objective, assumptions, timeoutMillis) }
+
+    /** Checks with batch execution options. */
+    actual fun check(
+        assumptions: List<BoolExpr>,
+        options: SolveOptions,
+    ): CheckResult = runBlocking { session.check(assumptions, options) }
+
+    /** Checks asynchronously with batch execution options. */
+    fun checkAsync(
+        assumptions: List<BoolExpr>,
+        options: SolveOptions,
+    ): CompletableFuture<CheckResult> = scope.future { session.check(assumptions, options) }
+
+    /** Optimizes with batch execution options. */
+    actual fun optimize(
+        objective: Objective,
+        assumptions: List<BoolExpr>,
+        options: SolveOptions,
+    ): SolveResult = runBlocking { session.optimize(objective, assumptions, options) }
+
+    /** Optimizes asynchronously with batch execution options. */
+    fun optimizeAsync(
+        objective: Objective,
+        assumptions: List<BoolExpr>,
+        options: SolveOptions,
+    ): CompletableFuture<SolveResult> = scope.future { session.optimize(objective, assumptions, options) }
 
     actual override fun close() = session.close()
 }

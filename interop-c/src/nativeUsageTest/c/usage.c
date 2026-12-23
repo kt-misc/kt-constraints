@@ -175,9 +175,18 @@ static void real_edge_cases(void) {
     DISPOSE(three);
     DISPOSE(half);
     DISPOSE(zero);
-    // Reals have no product of two variable expressions, so the facade refuses to build one.
+    // Products and squares of variables are representable independently of solver support.
     RealExpression product = KC.RealExpression.times(other, other);
-    check("real variable product is refused", product.pinned == NULL);
+    check("real variable product is built", product.pinned != NULL);
+    RealExpression square = KC.RealExpression.square(other);
+    check("real square is built", square.pinned != NULL);
+    IntExpression negativeThree = KC.constant(-3);
+    IntExpression integerSquare = KC.IntExpression.square(negativeThree);
+    check("integer square is built", integerSquare.pinned != NULL);
+    DISPOSE(integerSquare);
+    DISPOSE(negativeThree);
+    DISPOSE(square);
+    DISPOSE(product);
     DISPOSE(other);
     DISPOSE(x);
     DISPOSE(foreign);

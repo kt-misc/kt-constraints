@@ -29,7 +29,7 @@ import org.gciatto.kt.math.BigInteger
 /** The test-only finite oracle is exact, bounded and honest about incomplete search. */
 class FiniteOracleSpec :
     FunSpec({
-        include(solverContract { FiniteOracle() })
+        include(solverContract(runningInterruption = false) { FiniteOracle() })
 
         test("oracle/variable-cap-also-bounds-fixed-domain-models") {
             val model =

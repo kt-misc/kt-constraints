@@ -22,6 +22,8 @@ kotlin {
                 implementation(project(":solve-choco"))
                 implementation(project(":solve-cpsat"))
                 implementation(project(":solve-mip"))
+                implementation(project(":solve-ojalgo"))
+                implementation(project(":solve-highs"))
                 implementation(project(":solve-minizinc"))
             }
         }
@@ -65,8 +67,17 @@ tasks.register<JavaExec>("jvmBenchmark") {
 // Kotlin/JS test runners do not inherit arbitrary variables; forward the opt-in route benchmark settings and the
 // MiniZinc executable that registers the Node CLI route.
 tasks.withType<org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest>().configureEach {
-    (listOf("", "_SCALES", "_SEEDS", "_TIMEOUT").map { "KT_CONSTRAINTS_ROUTE_BENCHMARK$it" } + "MINIZINC_EXECUTABLE")
-        .forEach { name -> providers.environmentVariable(name).orNull?.let { environment(name, it) } }
+    (
+        listOf(
+            "",
+            "_SCALES",
+            "_SEEDS",
+            "_REPEATS",
+            "_TIMEOUT",
+            "_FAMILIES",
+            "_ROUTES",
+        ).map { "KT_CONSTRAINTS_ROUTE_BENCHMARK$it" } + "MINIZINC_EXECUTABLE"
+    ).forEach { name -> providers.environmentVariable(name).orNull?.let { environment(name, it) } }
 }
 
 // Release test binaries measure what users get: `./gradlew :solve-auto:linkReleaseTestLinuxX64`, then run
@@ -97,4 +108,25 @@ mapOf("linuxX64" to "libz3.so", "macosArm64" to "libz3.dylib", "mingwX64" to "li
                     .asFile.absolutePath,
             )
         }
+}
+
+// Same provisioned HiGHS as :solve-highs (see provisionHighsNative there), for highs/native and JVM highs/direct.
+evaluationDependsOn(":solve-highs")
+project(":solve-highs").let { highs ->
+    if (highs.extra.has("highsTarget") && System.getenv("KT_CONSTRAINTS_HIGHS_LIBRARY").isNullOrEmpty()) {
+        val target = highs.extra["highsTarget"] as String
+
+        @Suppress("UNCHECKED_CAST")
+        val library = highs.extra["highsLibrary"] as Provider<String>
+        tasks
+            .matching { it.name == "${target}Test" || it.name == "jvmTest" }
+            .configureEach {
+                dependsOn(":solve-highs:provisionHighsNative")
+                when (this) {
+                    is Test -> environment("KT_CONSTRAINTS_HIGHS_LIBRARY", library.get())
+                    is org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest ->
+                        environment("KT_CONSTRAINTS_HIGHS_LIBRARY", library.get())
+                }
+            }
+    }
 }

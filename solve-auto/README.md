@@ -6,14 +6,13 @@
 AutoBackend.load().use { auto -> auto.withSolver { it.solve(model) } }
 ```
 
-- `AutoBackend.load()` registers the routes bundled for the current platform, fastest first according to the
-  recorded benchmarks:
-  - JVM: CP-SAT, Choco, pure Kotlin, Z3, SCIP, HiGHS, then the MiniZinc engines when `MINIZINC_EXECUTABLE` is set;
-  - JS: pure Kotlin, MiniZinc's Node CLI route when `MINIZINC_EXECUTABLE` is set, then Z3 Wasm;
-  - Native: pure Kotlin, Z3, then the MiniZinc engines when `MINIZINC_EXECUTABLE` is set (Linux and macOS).
-
-  Its default policy, `RankingPolicy.REGISTRATION_ORDER`, keeps that order: each model goes to the first route that
-  has its capabilities, is available and supports it. Pass `RankingPolicy.DEFAULT` to rank by model features instead.
+- `AutoBackend.load()` registers the platform bundle and ranks eligible routes by the recorded per-class benchmark
+  order. Registration order breaks ties and covers unmeasured classes; unlisted routes remain available after
+  measured ones. Floating-point real routes require `SolveOptions.numericTolerance`. See the
+  [recorded tables](../documentation/docs/reference/benchmarks.md) and
+  [platform bundles](../documentation/docs/reference/solvers-and-routes.md).
+  Pass `RankingPolicy.REGISTRATION_ORDER` to retain only registration order, or `RankingPolicy.DEFAULT` for
+  general model-feature ranking.
 - On the JVM and Native, `loadAutoBackend()` (Java: `AutoBackends.loadAutoBackend()`) does the same on the calling thread, for code
   that cannot suspend; pair it with [`:solve-blocking`](../solve-blocking/README.md).
 - `AutoBackend(listOf(...))` chooses among explicitly given routes instead.
@@ -21,16 +20,17 @@ AutoBackend.load().use { auto -> auto.withSolver { it.solve(model) } }
   on only after `UNKNOWN` or a failure.
 - `AutoStrategy.Race(parallelism = 2)` (route `auto/race`) runs a bounded number of routes at once. The first proof
   wins and cancels the rest; otherwise the best incumbent is returned without claiming optimality.
-- `solutions(...)` streams from the best-ranked route that supports enumeration, and `openSession(model)` (through
-  `withIncrementalSolver` or `createIncrementalSolver()`) opens the session on the best-ranked route with incremental
-  assertions. Stores are not offered: pick a concrete route, e.g. through `auto.registry.select(...)`.
+- `solutions(...)` streams from the best-ranked route that supports enumeration. Sessions opened through
+  `withIncrementalSolver` or `createIncrementalSolver()` rank every active snapshot and use the same fallback/race
+  strategy, retaining native route sessions where eligible. Session calls accept batch `SolveOptions`.
+  `SatisfiabilityStore.of(auto.createIncrementalSolver())` exposes these checks through the store interface.
 
 Results name the answering route and list every skipped or failed one in `metadata.messages`. A model no route can
 take is rejected with `UnsupportedModelException`.
 
 Ranking is extensible: implement `RankingHeuristic` and pass `RankingPolicy.DEFAULT.with(heuristic, weight)` to
-`AutoBackend.load` or `AutoBackend`. Benchmark-driven ranking plugs in through `Heuristics.evidence(PerformanceEvidence)`, which is
-experimental.
+`AutoBackend.load` or `AutoBackend`. The separate `Heuristics.evidence(PerformanceEvidence)` timing hook remains
+experimental; the loader uses a static class-order table.
 
 `./gradlew :solve-auto:jvmBenchmark` runs the benchmark catalogue on every eligible route (see
 [benchmarks](https://kt-misc.github.io/kt-constraints/reference/benchmarks/)).

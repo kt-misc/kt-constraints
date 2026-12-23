@@ -40,6 +40,74 @@ class BranchAndBoundSpec :
             LinearSolution(program, outcome.incumbent.values).isFeasible shouldBe true
         }
 
+        test("branch-and-bound/preserves-search-counters") {
+            val programs = listOf(knapsack()) + LinearCatalogue.builders().map { LinearProgram.of(it().model) }
+            val counters =
+                programs.map { program ->
+                    val goal = requireNotNull(program.objective)
+                    val sign = if (goal.maximize) Rational.ONE else Rational.of(-1)
+                    val search = BranchAndBound(program)
+                    search.maximize(goal.terms.mapValues { it.value * sign }).shouldBeInstanceOf<BranchAndBound.Outcome.Optimal>()
+                    search.statistics()
+                }
+            counters shouldBe
+                listOf(
+                    mapOf("workers" to "1", "nodes" to "10", "pivots" to "14", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "0", "pivots" to "0", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "33", "pivots" to "55", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "1", "pivots" to "20", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "15", "pivots" to "16", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "1", "pivots" to "6", "cuts" to "0"),
+                    mapOf("workers" to "1", "nodes" to "13", "pivots" to "29", "cuts" to "0"),
+                )
+        }
+
+        test("branch-and-bound/integer-infeasibility-and-unboundedness") {
+            val infeasible =
+                LinearProgram.of(
+                    ConstraintModel.of {
+                        val x = IntToReal(intVar("x", 0..2))
+                        add(x eq Rational.of(1, 2))
+                        maximize(x)
+                    },
+                )
+            BranchAndBound(infeasible).maximize(score(infeasible)) shouldBe BranchAndBound.Outcome.Infeasible
+            val unbounded =
+                LinearProgram.of(
+                    ConstraintModel.of {
+                        val x = IntToReal(intVar("x", 0..2))
+                        val y = realVar("y")
+                        add(x ge Rational.of(1, 2))
+                        maximize(y)
+                    },
+                )
+            BranchAndBound(unbounded).maximize(score(unbounded)) shouldBe BranchAndBound.Outcome.Unbounded
+            val noInteger =
+                LinearProgram.of(
+                    ConstraintModel.of {
+                        val x = IntToReal(intVar("x", 0..2))
+                        val y = realVar("y")
+                        add(x eq Rational.of(1, 2))
+                        maximize(y)
+                    },
+                )
+            BranchAndBound(noInteger).maximize(score(noInteger)) shouldBe BranchAndBound.Outcome.Infeasible
+        }
+
+        test("branch-and-bound/strict-integer-bound-floors-below-the-endpoint") {
+            val program =
+                LinearProgram.of(
+                    ConstraintModel.of {
+                        val x = IntToReal(intVar("x", 0..5))
+                        add(x lt 3)
+                        maximize(x)
+                    },
+                )
+            val result = BranchAndBound(program).maximize(score(program)).shouldBeInstanceOf<BranchAndBound.Outcome.Optimal>()
+            result.incumbent.score shouldBe DeltaRational.of(Rational.of(2))
+            LinearSolution(program, result.incumbent.values).isFeasible shouldBe true
+        }
+
         test("branch-and-bound/stops-with-an-incumbent-below-and-a-bound-above-the-optimum") {
             val optimum = DeltaRational.of(Rational.of(309))
             var stops = 0

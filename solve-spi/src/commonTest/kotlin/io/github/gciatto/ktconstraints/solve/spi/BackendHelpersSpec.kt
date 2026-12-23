@@ -26,9 +26,9 @@ class BackendHelpersSpec :
             shouldThrow<IllegalStateException> { backend.solver.solutions(ConstraintModel.empty()) }
         }
 
-        test("create-incremental-solver/rejects-and-closes-batch-solvers") {
+        test("create-incremental-solver/wraps-and-owns-batch-solvers") {
             val backend = SingleSolverBackend(RecordingSolver())
-            shouldThrow<UnsupportedOperationException> { backend.createIncrementalSolver() }
+            backend.createIncrementalSolver().use { it.openSession(ConstraintModel.empty()).close() }
             shouldThrow<IllegalStateException> { backend.solver.solutions(ConstraintModel.empty()) }
         }
 

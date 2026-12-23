@@ -147,7 +147,9 @@ public final class SolverTasks {
         IntExpr goal = x.times(2).plus(y);
         try (BlockingSolver solver = BlockingSolver.of(new KotlinBackend());
              BlockingSession session = solver.openSession(scope.buildModel())) {
-            check(session.maximize(goal).getObjectiveValue().equals(BigInteger.of(21)), "initial optimum");
+            SolveOptions options = new SolveOptions(10_000L, null);
+            SolveResult initial = session.optimize(new io.github.gciatto.ktconstraints.model.Objective.Maximize(goal), Collections.emptyList(), options);
+            check(initial.getObjectiveValue().equals(BigInteger.of(21)), "initial optimum");
             Checkpoint before = session.push();
             session.add(y.ge(5));
             check(session.maximize(goal).getObjectiveValue().equals(BigInteger.of(19)), "framed optimum");

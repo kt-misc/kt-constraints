@@ -1,29 +1,33 @@
-package io.github.gciatto.ktconstraints.solve.highs
+package io.github.gciatto.ktconstraints.solve.linear.floating
 
 import io.github.gciatto.ktconstraints.model.ConstraintModel
 import io.github.gciatto.ktconstraints.solve.SolveOptions
 import io.github.gciatto.ktconstraints.solve.SolverDescriptor
 import io.github.gciatto.ktconstraints.solve.linear.FloatingPointPrograms
-import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
+import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.result.SolveMetadata
 import io.github.gciatto.ktconstraints.solve.result.SolveResult
 import io.github.gciatto.ktconstraints.solve.result.SolveStatus
 import io.github.gciatto.ktconstraints.solve.result.TerminationReason
-import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
 import io.github.gciatto.ktconstraints.solve.spi.managed.ManagedSolutionStream
 import io.github.gciatto.ktconstraints.solve.stream.SolutionEvent
 import io.github.gciatto.ktconstraints.solve.stream.SolutionFound
 import io.github.gciatto.ktconstraints.solve.stream.SolveCompleted
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
-/** One HiGHS run, emitting at most one exactly checked incumbent and then its completion. */
-internal class HighsStream(
+/** One floating-point run, emitting at most one exactly checked incumbent and then its completion. */
+@io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi
+class FloatingPointStream(
     private val model: ConstraintModel,
-    private val program: LinearProgram,
+    translate: () -> QuadraticProgram,
     private val options: SolveOptions,
     descriptor: SolverDescriptor,
-    private val run: HighsRun,
+    private val run: FloatingPointRun,
+    private val started: TimeMark = TimeSource.Monotonic.markNow(),
     onClosed: () -> Unit,
 ) : ManagedSolutionStream(descriptor, onClosed) {
+    private val program = translate()
     private var completion: SolveCompleted? = null
     private var incumbent: SolutionFound? = null
     private val messages = mutableListOf<String>()
@@ -34,33 +38,36 @@ internal class HighsStream(
             val limited = incumbent != null && options.solutionLimit?.let { it <= 1 } == true
             return if (limited) finish(SolveStatus.FEASIBLE, incumbent, TerminationReason.RESOURCE_LIMIT) else pending
         }
-        if (options.timeoutMillis == 0L) return finish(SolveStatus.UNKNOWN, null, TerminationReason.TIMEOUT)
-        val outcome = run.run(program, options.timeoutMillis)
+        val remaining = remainingMillis()
+        if (remaining == 0L) return finish(SolveStatus.UNKNOWN, null, TerminationReason.TIMEOUT)
+        val outcome = run.run(program, remaining)
         if (outcome.detail.isNotEmpty()) messages += outcome.detail
         return when (outcome.status) {
-            HighsStatus.OPTIMAL -> incumbent(outcome, SolveStatus.OPTIMAL, TerminationReason.COMPLETED)
-            HighsStatus.INFEASIBLE -> finish(SolveStatus.INFEASIBLE, null, TerminationReason.COMPLETED)
-            HighsStatus.UNBOUNDED -> finish(SolveStatus.UNBOUNDED, null, TerminationReason.COMPLETED)
-            HighsStatus.UNBOUNDED_OR_INFEASIBLE -> finish(SolveStatus.INFEASIBLE_OR_UNBOUNDED, null, TerminationReason.COMPLETED)
-            HighsStatus.TIME_LIMIT -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.TIMEOUT)
-            HighsStatus.INTERRUPTED -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.CANCELLED)
-            HighsStatus.OTHER -> throw BackendExecutionException("${descriptor.id} stopped without evidence: ${outcome.detail}")
+            FloatingPointStatus.OPTIMAL -> incumbent(outcome, SolveStatus.OPTIMAL, TerminationReason.COMPLETED)
+            FloatingPointStatus.INFEASIBLE -> finish(SolveStatus.INFEASIBLE, null, TerminationReason.COMPLETED)
+            FloatingPointStatus.UNBOUNDED -> finish(SolveStatus.UNBOUNDED, null, TerminationReason.COMPLETED)
+            FloatingPointStatus.INFEASIBLE_OR_UNBOUNDED -> finish(SolveStatus.INFEASIBLE_OR_UNBOUNDED, null, TerminationReason.COMPLETED)
+            FloatingPointStatus.TIME_LIMIT -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.TIMEOUT)
+            FloatingPointStatus.INTERRUPTED -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.CANCELLED)
+            FloatingPointStatus.OTHER -> incumbent(outcome, SolveStatus.FEASIBLE, TerminationReason.SOLVER_FAILURE)
         }
     }
+
+    private fun remainingMillis(): Long? = options.timeoutMillis?.let { (it - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0) }
 
     override fun release() = run.interrupt()
 
     /** Emits the checked incumbent of [outcome], if any, with [status]; without one, completes as unknown. */
     private fun incumbent(
-        outcome: HighsOutcome,
+        outcome: FloatingPointOutcome,
         status: SolveStatus,
         reason: TerminationReason,
     ): SolutionEvent {
         val values = outcome.values ?: return finish(SolveStatus.UNKNOWN, null, reason)
-        val solution = FloatingPointPrograms.accept(program, values, options, descriptor.id)
+        val solution = FloatingPointPrograms.accept(program.linear, values, options, descriptor.id)
         messages += "Floating-point solution: largest exact excess ${solution.violation}"
         val found = FloatingPointPrograms.found(model, solution)
-        // HiGHS calls a solved satisfaction model optimal; without an objective it is only a feasible solution.
+        // An engine calls a solved satisfaction model optimal; without an objective it is only a feasible solution.
         finish(if (model.objective == null && status == SolveStatus.OPTIMAL) SolveStatus.FEASIBLE else status, found, reason)
         incumbent = found
         return found

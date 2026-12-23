@@ -24,8 +24,8 @@ class CheckResult(
 
     init {
         require((status == CheckStatus.SATISFIABLE) == (assignment != null)) { "Only satisfiable results carry an assignment" }
-        require(status == CheckStatus.UNKNOWN || terminationReason == TerminationReason.COMPLETED) {
-            "A proof status requires completed execution"
+        require(status != CheckStatus.UNSATISFIABLE || terminationReason == TerminationReason.COMPLETED) {
+            "An unsatisfiability proof requires completed execution"
         }
         require(unsatCore == null || status == CheckStatus.UNSATISFIABLE) { "Only unsatisfiable results carry a core" }
     }

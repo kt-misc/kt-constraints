@@ -1,13 +1,19 @@
-@file:OptIn(ExperimentalForeignApi::class, ExperimentalAtomicApi::class)
+@file:OptIn(
+    io.github.gciatto.ktconstraints.solve.ExperimentalKtConstraintsApi::class,
+    ExperimentalForeignApi::class,
+    ExperimentalAtomicApi::class,
+)
 
 package io.github.gciatto.ktconstraints.solve.highs
 
+import io.github.gciatto.ktconstraints.core.Rational
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_create
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_destroy
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_getInfinity
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_getIntInfoValue
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_getModelStatus
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_getSolution
+import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_passHessian
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_passMip
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_run
 import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_setBoolOptionValue
@@ -15,7 +21,11 @@ import io.github.gciatto.ktconstraints.solve.highs.capi.Highs_setDoubleOptionVal
 import io.github.gciatto.ktconstraints.solve.highs.capi.khs_watch
 import io.github.gciatto.ktconstraints.solve.linear.LinearProgram
 import io.github.gciatto.ktconstraints.solve.linear.LinearRelation
+import io.github.gciatto.ktconstraints.solve.linear.QuadraticProgram
 import io.github.gciatto.ktconstraints.solve.linear.approximate
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointOutcome
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointRun
+import io.github.gciatto.ktconstraints.solve.linear.floating.FloatingPointStatus
 import io.github.gciatto.ktconstraints.solve.spi.exception.BackendExecutionException
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.DoubleVar
@@ -38,19 +48,22 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** One blocking HiGHS C API run on an IO thread; its interrupt flag is polled by HiGHS' interrupt callbacks. */
-internal class NativeHighsRun : HighsRun {
+internal class NativeHighsRun : FloatingPointRun {
     private val lock = AtomicBoolean(false)
     private var flag: IntVar? = null
     private var interrupted = false
 
     override suspend fun run(
-        program: LinearProgram,
+        program: QuadraticProgram,
         timeoutMillis: Long?,
-    ): HighsOutcome =
+    ): FloatingPointOutcome =
         coroutineScope {
-            val task = async(Dispatchers.IO) { solve(program, timeoutMillis) }
+            val started = TimeSource.Monotonic.markNow()
+            val task = async(Dispatchers.IO) { solve(program.linear, program.objective?.hessian.orEmpty(), timeoutMillis, started) }
             try {
                 task.await()
             } catch (cancelled: CancellationException) {
@@ -67,8 +80,10 @@ internal class NativeHighsRun : HighsRun {
 
     private fun solve(
         program: LinearProgram,
+        hessian: Map<Pair<Int, Int>, Rational>,
         timeoutMillis: Long?,
-    ): HighsOutcome {
+        started: TimeMark,
+    ): FloatingPointOutcome {
         val highs = checkNotNull(Highs_create()) { "HiGHS could not create an instance" }
         val watched = nativeHeap.alloc<IntVar>().also { it.value = 0 }
         locked {
@@ -76,9 +91,15 @@ internal class NativeHighsRun : HighsRun {
             if (interrupted) watched.value = 1
         }
         try {
-            configure(highs, timeoutMillis)
+            configure(highs)
             check(khs_watch(highs, watched.ptr)) { "HiGHS rejected its interrupt callbacks" }
-            memScoped { pass(highs, program) }
+            memScoped {
+                pass(highs, program)
+                if (hessian.isNotEmpty()) pass(highs, program.columns.size, hessian)
+            }
+            val remaining = timeoutMillis?.let { (it - started.elapsedNow().inWholeMilliseconds).coerceAtLeast(0) }
+            if (remaining == 0L) return FloatingPointOutcome(FloatingPointStatus.TIME_LIMIT, null)
+            remaining?.let { Highs_setDoubleOptionValue(highs, "time_limit", it / MILLIS_PER_SECOND) }
             Highs_run(highs)
             return outcome(highs, program.columns.size)
         } finally {
@@ -88,14 +109,10 @@ internal class NativeHighsRun : HighsRun {
         }
     }
 
-    private fun configure(
-        highs: COpaquePointer,
-        timeoutMillis: Long?,
-    ) {
+    private fun configure(highs: COpaquePointer) {
         Highs_setBoolOptionValue(highs, "output_flag", 0)
         Highs_setDoubleOptionValue(highs, "mip_rel_gap", 0.0)
         Highs_setDoubleOptionValue(highs, "mip_abs_gap", 0.0)
-        timeoutMillis?.let { Highs_setDoubleOptionValue(highs, "time_limit", it / MILLIS_PER_SECOND) }
     }
 
     /** Passes [program] row-wise; strict rows never reach floating-point routes. */
@@ -159,10 +176,33 @@ internal class NativeHighsRun : HighsRun {
         if (status == STATUS_ERROR) throw BackendExecutionException("HiGHS rejected the program")
     }
 
+    /** Passes the upper triangle keyed `(i, j)`, `i ≤ j`, as HiGHS' lower triangle by columns: column `i` holds rows `j`. */
+    private fun MemScope.pass(
+        highs: COpaquePointer,
+        dimension: Int,
+        upper: Map<Pair<Int, Int>, Rational>,
+    ) {
+        val entries = upper.entries.sortedWith(compareBy({ it.key.first }, { it.key.second }))
+        val starts = allocArray<IntVar>(dimension + 1)
+        val indices = allocArray<IntVar>(entries.size)
+        val values = allocArray<DoubleVar>(entries.size)
+        var next = 0
+        for (column in 0..dimension) {
+            starts[column] = next
+            while (next < entries.size && entries[next].key.first == column) {
+                indices[next] = entries[next].key.second
+                values[next] = approximate(entries[next].value)
+                next++
+            }
+        }
+        val status = Highs_passHessian(highs, dimension, entries.size, TRIANGULAR, starts, indices, values)
+        if (status == STATUS_ERROR) throw BackendExecutionException("HiGHS rejected the Hessian")
+    }
+
     private fun outcome(
         highs: COpaquePointer,
         columns: Int,
-    ): HighsOutcome =
+    ): FloatingPointOutcome =
         memScoped {
             val model = Highs_getModelStatus(highs)
             val primal = alloc<IntVar>()
@@ -176,7 +216,7 @@ internal class NativeHighsRun : HighsRun {
                 } else {
                     null
                 }
-            HighsOutcome(HighsStatus.of(model), values, "HiGHS model status $model")
+            FloatingPointOutcome(HighsStatus.of(model), values, "HiGHS model status $model")
         }
 
     private inline fun <T> locked(block: () -> T): T {
@@ -197,5 +237,6 @@ internal class NativeHighsRun : HighsRun {
         const val MAXIMIZE = -1
         const val STATUS_ERROR = -1
         const val SOLUTION_FEASIBLE = 2
+        const val TRIANGULAR = 1
     }
 }

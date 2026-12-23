@@ -24,6 +24,8 @@ import org.gciatto.kt.math.BigInteger
 /** Shared incremental-session contracts: frames, checkpoints, assumptions and lifecycle; fresh fixtures per leaf. */
 fun incrementalContract(
     unsatCores: Boolean = true,
+    globals: Boolean = true,
+    sparseDomains: Boolean = true,
     create: () -> IncrementalConstraintSolver,
 ) = funSpec {
     test("incremental-contract/repeated-checks-see-added-constraints") {
@@ -134,7 +136,7 @@ fun incrementalContract(
         }
     }
 
-    test("incremental-contract/assumed-element-index-must-be-defined") {
+    test("incremental-contract/assumed-element-index-must-be-defined").config(enabled = globals) {
         ConstraintScope.empty {
             val index = intVar("i", -1..3)
             val assumption = IntEquality(Element(index, listOf(IntLiteral(4), IntLiteral(4))), IntLiteral(4))
@@ -148,7 +150,7 @@ fun incrementalContract(
         }
     }
 
-    test("incremental-contract/declared-variables-join-the-session-with-their-domains") {
+    test("incremental-contract/declared-variables-join-the-session-with-their-domains").config(enabled = sparseDomains) {
         ConstraintScope.empty {
             val x = intVar("x", 0..3)
             val y = VariableFactory.empty().intVar("y", IntDomain.values(2, 7))

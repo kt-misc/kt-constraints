@@ -14,7 +14,7 @@ Direct Z3 routes, distinct from every MiniZinc route:
   loader's reason. Tests use the Linux x64, macOS arm64 and Windows x64 libraries of the same
   z3-turnkey artifact as the JVM; iOS compiles but has no provisioned library.
 
-Both share one translation, stream and session implementation behind an internal platform port.
+All three share one translation, stream and session implementation behind an internal platform port.
 
 ```kotlin
 Z3Backend().createSolver().use { solver ->
@@ -30,15 +30,18 @@ Z3Backend().createSolver().use { solver ->
 ```
 
 - Integers are Z3's unbounded `Int`: literals of any size are exact; there is no range limit.
-- Linear reals are Z3's `Real`, with exact `Rational` literals and model values; a model value
-  that is not a rational numeral fails as a backend error instead of being rounded.
+- Polynomial reals are Z3's `Real`, with exact `Rational` literals and model values. Algebraic
+  irrational values or bounds produce `UNKNOWN` with a diagnostic instead of being rounded.
+  Nonlinear optimization is incomplete on every route, so none advertises general QP/MIQP
+  capabilities; see the [route audit](../documentation/docs/explanation/backends/z3.md#nonlinear-route-audit).
 - Bit-vectors are Z3's fixed-width `BitVec` with SMT-LIB semantics; values are exact unsigned
   integers of any width.
 - Supports every current Boolean/integer IR node; globals use lossless decompositions listed
   in the support report. Element indices must be in range, as on every other route.
-- Optimization gallops beyond each incumbent, then bisects, with tentative bounds in pushed
+- Integer optimization gallops beyond each incumbent, then bisects, with tentative bounds in pushed
   frames; optimality is claimed only once the next better score is refuted (UNSAT). Domains
-  are finite, so objectives are never unbounded.
+  are finite, so integer objectives are never unbounded. Real objectives use Optimize with plain
+  checks of attained optima and unattained bounds; nonlinear unboundedness remains unconfirmed.
 - Enumeration blocks each projected output assignment: no duplicate projections.
 - Every returned assignment is independently validated before projection.
 - Each stream and session owns one Z3 context on a dedicated thread. Deadlines and
