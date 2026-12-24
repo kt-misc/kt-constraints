@@ -1,3 +1,9 @@
+## [4.2.0](https://github.com/kt-misc/kt-constraints/compare/4.1.2...4.2.0) (2026-12-24)
+
+### Features
+
+* quadratic and mixed-integer quadratic programming ([#11](https://github.com/kt-misc/kt-constraints/issues/11)) ([a7e0d62](https://github.com/kt-misc/kt-constraints/commit/a7e0d621e2217e73105bf65ce3d9f2b885cc3e1a))
+
 ## [4.1.2](https://github.com/kt-misc/kt-constraints/compare/4.1.1...4.1.2) (2026-12-20)
 
 ### Bug Fixes
