@@ -150,6 +150,29 @@ class AutoBackendSpec :
                 AutoBackend(listOf(KotlinBackend()), AutoStrategy.Race(1)).createSolver()
             },
         )
+        // Each nested deadline rounds down, so a route may time out a little before the portfolio's own clock runs out.
+        for (strategy in listOf(AutoStrategy.Fallback, AutoStrategy.Race(1))) {
+            test("auto/$strategy/a-route-that-times-out-early-is-still-a-timeout") {
+                val expired: (ConstraintModel, SolverDescriptor, Boolean) -> SolveResult =
+                    { _, descriptor, _ -> SolveResult(SolveStatus.UNKNOWN, null, descriptor, TerminationReason.TIMEOUT) }
+                AutoBackend(listOf(ScriptedBackend("early", 0, AutoLog(), script = expired)), strategy).createSolver().use { solver ->
+                    val options = SolveOptions(timeoutMillis = 60_000)
+                    val result = solver.solve(satisfaction, options)
+                    result.status shouldBe SolveStatus.UNKNOWN
+                    result.terminationReason shouldBe TerminationReason.TIMEOUT
+                    solver.openSession(satisfaction).use { session ->
+                        val check = session.check(emptyList(), options)
+                        check.terminationReason shouldBe TerminationReason.TIMEOUT
+                    }
+                }
+            }
+            test("auto/$strategy/a-route-that-gives-up-is-no-timeout") {
+                AutoBackend(listOf(ScriptedBackend("undecided", 0, AutoLog(), script = unknown)), strategy).createSolver().use { solver ->
+                    val result = solver.solve(satisfaction, SolveOptions(timeoutMillis = 60_000))
+                    result.terminationReason shouldBe TerminationReason.COMPLETED
+                }
+            }
+        }
         for (strategy in listOf(AutoStrategy.Fallback, AutoStrategy.Race(2))) {
             test("auto/$strategy/close-cancels-batch-search-and-joins-routes") {
                 val log = AutoLog()
