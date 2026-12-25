@@ -50,6 +50,7 @@ internal class Portfolio(
         val notes = mutableListOf<String>()
         val deadline = Deadline(options.timeoutMillis)
         val (routed, candidates) = route(model, options, notes)
+        var timedOut = false
         for (candidate in candidates) {
             currentCoroutineContext().ensureActive()
             if (deadline.expired) break
@@ -59,13 +60,14 @@ internal class Portfolio(
                         SolveStatus.UNKNOWN
                     ) {
                         notes += unknown(attempt.result)
+                        timedOut = timedOut || attempt.result.terminationReason == TerminationReason.TIMEOUT
                     } else {
                         return annotated(attempt.result, notes)
                     }
                 is Attempt.Failure -> notes += attempt.message
             }
         }
-        return undecided(deadline, notes)
+        return undecided(timedOut || deadline.expired, notes)
     }
 
     /**
@@ -84,6 +86,7 @@ internal class Portfolio(
         val (routed, candidates) = route(model, options, notes)
         val queue = ArrayDeque(candidates)
         var best: SolveResult? = null
+        var timedOut = false
         val proof =
             coroutineScope {
                 val outcomes = Channel<Attempt>(Channel.UNLIMITED)
@@ -105,7 +108,10 @@ internal class Portfolio(
                             when {
                                 isProof(attempt.result, model) -> winner = attempt.result
                                 attempt.result.status == SolveStatus.FEASIBLE -> best = better(best, attempt.result, model)
-                                else -> notes += unknown(attempt.result)
+                                else -> {
+                                    notes += unknown(attempt.result)
+                                    timedOut = timedOut || attempt.result.terminationReason == TerminationReason.TIMEOUT
+                                }
                             }
                         is Attempt.Failure -> notes += attempt.message
                     }
@@ -115,7 +121,7 @@ internal class Portfolio(
                 jobs.forEach { it.cancel() }
                 winner
             }
-        return (proof ?: best)?.let { annotated(it, notes) } ?: undecided(deadline, notes)
+        return (proof ?: best)?.let { annotated(it, notes) } ?: undecided(timedOut || deadline.expired, notes)
     }
 
     /** The best-ranked route able to enumerate solutions of [model]. */
@@ -209,15 +215,19 @@ internal class Portfolio(
                 ),
         )
 
+    /**
+     * The result when no route answered. It is a timeout if a route says so, even with a little time left on this
+     * portfolio's clock: budgets passed on are rounded down.
+     */
     private fun undecided(
-        deadline: Deadline,
+        timedOut: Boolean,
         notes: List<String>,
     ): SolveResult =
         SolveResult(
             SolveStatus.UNKNOWN,
             null,
             descriptor,
-            if (deadline.expired) TerminationReason.TIMEOUT else TerminationReason.COMPLETED,
+            if (timedOut) TerminationReason.TIMEOUT else TerminationReason.COMPLETED,
             metadata = SolveMetadata(notes + "auto: no backend answered"),
         )
 
