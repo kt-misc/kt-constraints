@@ -7,6 +7,9 @@ name: CI/CD
 branches:
   stable: [master]
 execution:
+  # Publishing every Maven target from macOS takes over an hour and a half; other publications keep the default two.
+  timeouts:
+    publish-github-maven: 240
   # One Test job per OS: its JVM (every JDK), JS and Native suites run in sequence on one runner.
   strategy: compact
 components:
@@ -45,6 +48,7 @@ components:
   # Five real MiniZinc engines: conformance and differential suites.
   minizinc:
     profile: generic
+    needs: [lib] # nothing to test unless the library compiles
     options:
       setup:
         - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -61,6 +65,7 @@ components:
   # Chuffed and Z3 WebAssembly in Chrome, and the TypeScript facade against the packaged library.
   browser:
     profile: generic
+    needs: [lib] # nothing to test unless the library compiles
     options:
       setup:
         - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -82,6 +87,7 @@ components:
   # What releases publish, without publishing: Maven task graphs, the C library zips, the npm packages.
   publication:
     profile: generic
+    needs: [lib] # nothing to test unless the library compiles
     options:
       setup:
         - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
