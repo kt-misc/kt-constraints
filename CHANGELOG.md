@@ -1,3 +1,9 @@
+## [4.2.1](https://github.com/kt-misc/kt-constraints/compare/4.2.0...4.2.1) (2026-12-26)
+
+### Bug Fixes
+
+* **solve-auto:** report a timeout when a route timed out ([7d216e1](https://github.com/kt-misc/kt-constraints/commit/7d216e118cf88b2dfa7ef90e9eca549e07a6f4c1))
+
 ## [4.2.0](https://github.com/kt-misc/kt-constraints/compare/4.1.2...4.2.0) (2026-12-24)
 
 ### Features
