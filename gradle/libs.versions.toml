@@ -33,7 +33,7 @@ choco-solver = { module = "org.choco-solver:choco-solver", version.ref = "choco"
 kt-math = "io.github.gciatto:kt-math:2.1.2"
 
 [plugins]
-gitSemVer = "org.danilopianini.git-sensitive-semantic-versioning:7.3.3"
+gitSemVer = "org.danilopianini.git-sensitive-semantic-versioning:7.3.9"
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 kotest = { id = "io.kotest", version.ref = "kotest" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
