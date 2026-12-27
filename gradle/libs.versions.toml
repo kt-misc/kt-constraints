@@ -13,7 +13,7 @@ z3Turnkey = "4.14.0"
 z3Js = "5.3.3"
 highsJs = "1.16.0"
 ortools = "9.15.6755"
-choco = "6.0.2"
+choco = "6.0.5"
 ojalgo = "57.7.0"
 jna = "5.19.1"
 
